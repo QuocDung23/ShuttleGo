@@ -6,6 +6,7 @@ import {
   NotificationType,
   PaymentStatus,
   UserRole,
+  UserStatus,
   VenueStatus,
 } from '@/common/enums.js';
 import { badRequest, conflict, forbidden, notFound } from '@/common/http-error.js';
@@ -31,6 +32,7 @@ import {
 } from '@/modules/bookings/booking-rules.js';
 import { Court } from '@/modules/courts/court.entity.js';
 import { PriceRule } from '@/modules/price-rules/price-rule.entity.js';
+import { User } from '@/modules/users/user.entity.js';
 import { Venue } from '@/modules/venues/venue.entity.js';
 import type {
   CreateVenueInput,
@@ -202,7 +204,7 @@ export async function create(
 
   validateVenuePriceRules(priceRules);
 
-  const savedId = await AppDataSource.transaction(async (manager) => {
+  const { savedId, approvalNotices } = await AppDataSource.transaction(async (manager) => {
     const venueRepo = manager.getRepository(Venue);
     const venue = venueRepo.create({ ...input, ownerId } as Partial<Venue>);
     if (amenityIds) venue.amenities = await loadAmenitiesWithManager(manager, amenityIds);
@@ -224,9 +226,22 @@ export async function create(
       ),
     );
 
-    return saved.id;
+    const admins = user.role === UserRole.OWNER && saved.status === VenueStatus.PENDING
+      ? await manager.find(User, {
+          where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+          select: { id: true },
+        })
+      : [];
+    const approvalNotices = await Promise.all(admins.map(({ id }) => persistForUser(manager, {
+      userId: id,
+      type: NotificationType.SYSTEM,
+      title: 'Bạn có 1 yêu cầu duyệt tài khoản mới',
+      body: '',
+    })));
+    return { savedId: saved.id, approvalNotices };
   });
 
+  approvalNotices.forEach(publishCreated);
   const venue = await findOne(savedId);
   realtime.admins('venue.application_submitted', { venueId: venue.id, status: 'pending' });
   return venue;

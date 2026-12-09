@@ -35,6 +35,7 @@ import {
   resolveOpeningWindow,
 } from '@/modules/bookings/booking-rules.js';
 import { Court } from '@/modules/courts/court.entity.js';
+import { User } from '@/modules/users/user.entity.js';
 import { Venue } from '@/modules/venues/venue.entity.js';
 import { realtime, scheduleRoom, userRoom } from '@/realtime/realtime.js';
 import type {
@@ -101,7 +102,6 @@ export async function create(input: CreateBookingInput, user: AuthUser) {
   assertTimeRange(input.startTime, input.endTime, 'booking time');
 
   const isPlayerBooking = user.role === UserRole.PLAYER;
-  const createdNotifications: Notification[] = [];
 
   const id = await AppDataSource.transaction(async (manager) => {
     const court = await lockActiveCourt(manager, input.courtId);
@@ -140,24 +140,9 @@ export async function create(input: CreateBookingInput, user: AuthUser) {
     const saved = await manager.save(booking);
     if (isPlayerBooking) {
       await manager.delete(BookingHold, { playerId: user.id });
-      createdNotifications.push(await persistForUser(manager, {
-        userId: venue.ownerId,
-        type: NotificationType.BOOKING_CREATED,
-        title: 'Có yêu cầu đặt sân mới',
-        body: `${booking.contactName} đã đặt ${court.name} ngày ${booking.bookingDate}, ${booking.startTime}–${booking.endTime}.`,
-        bookingId: saved.id,
-      }));
-      createdNotifications.push(await persistForUser(manager, {
-        userId: user.id,
-        type: NotificationType.BOOKING_CREATED,
-        title: 'Đã gửi yêu cầu đặt sân',
-        body: `Yêu cầu đặt ${court.name} ngày ${booking.bookingDate}, ${booking.startTime}–${booking.endTime} đang chờ chủ sân xác nhận.`,
-        bookingId: saved.id,
-      }));
     }
     return saved.id;
   });
-  createdNotifications.forEach(publishCreated);
   const created = await findOne(id, user);
   const venueId = created.court?.venueId;
   if (isPlayerBooking && venueId) {
@@ -245,24 +230,36 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
     await manager.save(booking);
     statusChanged = booking.status !== before.status;
 
-    if (statusChanged && booking.playerId !== null) {
-      if (booking.status === BookingStatus.CONFIRMED) {
-        notifications.push(await persistForUser(manager, {
-          userId: booking.playerId,
-          type: NotificationType.BOOKING_CONFIRMED,
-          title: 'Đặt sân đã được xác nhận',
-          body: `Chủ sân đã xác nhận lịch ${booking.bookingDate}, ${booking.startTime}–${booking.endTime}.`,
-          bookingId: booking.id,
-        }));
-      } else if (booking.status === BookingStatus.CANCELLED) {
-        notifications.push(await persistForUser(manager, {
-          userId: booking.playerId,
-          type: NotificationType.BOOKING_CANCELLED,
-          title: 'Đặt sân đã bị hủy',
-          body: input.cancelReason || `Lịch ${booking.bookingDate}, ${booking.startTime}–${booking.endTime} đã bị chủ sân hủy.`,
-          bookingId: booking.id,
-        }));
-      }
+    if (
+      statusChanged &&
+      booking.playerId !== null &&
+      (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.CANCELLED)
+    ) {
+      const venue = before.courtId === booking.courtId
+        ? before.court?.venue
+        : (await manager.findOne(Court, {
+            where: { id: booking.courtId },
+            relations: { venue: true },
+          }))?.venue;
+      const owner = venue
+        ? await manager.findOne(User, {
+            where: { id: venue.ownerId },
+            select: { fullName: true },
+          })
+        : null;
+      const ownerName = owner?.fullName || 'Chủ sân';
+      const timeRange = `${booking.startTime.slice(0, 5)}–${booking.endTime.slice(0, 5)}`;
+      const confirmed = booking.status === BookingStatus.CONFIRMED;
+      const rejected = !confirmed && before.status === BookingStatus.PENDING;
+      const action = confirmed ? 'xác nhận' : rejected ? 'từ chối' : 'hủy';
+      const reason = !confirmed && input.cancelReason ? ` Lý do: ${input.cancelReason}` : '';
+      notifications.push(await persistForUser(manager, {
+        userId: booking.playerId,
+        type: confirmed ? NotificationType.BOOKING_CONFIRMED : NotificationType.BOOKING_CANCELLED,
+        title: `Đặt sân đã ${confirmed ? 'được' : 'bị'} ${action}`,
+        body: `${ownerName} đã ${action} lịch ${booking.bookingDate}, ${timeRange}.${reason}`,
+        bookingId: booking.id,
+      }));
     }
 
     if (
@@ -315,8 +312,7 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
  */
 export async function claimPayment(id: number, user: AuthUser) {
   await expirePendingCheckoutBookings();
-  let notification: Notification | null = null;
-  await AppDataSource.transaction(async (manager) => {
+  const notification = await AppDataSource.transaction(async (manager) => {
     // Lock the row itself (no joins) so the lock works on Postgres even when
     // relations are nullable; the ownership check only needs the id columns.
     const booking = await manager.findOne(Booking, {
@@ -356,15 +352,21 @@ export async function claimPayment(id: number, user: AuthUser) {
       where: { id: booking.courtId },
       relations: { venue: true },
     });
-    if (court?.venue) {
-      notification = await persistForUser(manager, {
-        userId: court.venue.ownerId,
-        type: NotificationType.PAYMENT_REPORTED,
-        title: 'Người chơi đã báo chuyển khoản',
-        body: `Vui lòng kiểm tra thanh toán cho lịch ${booking.bookingDate}, ${booking.startTime}–${booking.endTime}.`,
-        bookingId: booking.id,
-      });
-    }
+    if (!court?.venue) return null;
+
+    const reporter = await manager.findOne(User, {
+      where: { id: user.id },
+      select: { fullName: true },
+    });
+    const reporterName = reporter?.fullName ?? booking.contactName;
+    const timeRange = `${booking.startTime.slice(0, 5)}–${booking.endTime.slice(0, 5)}`;
+    return persistForUser(manager, {
+      userId: court.venue.ownerId,
+      type: NotificationType.PAYMENT_REPORTED,
+      title: 'Đã đặt sân',
+      body: `${reporterName} đã đặt ${court.name} ngày ${booking.bookingDate}, ${timeRange}.`,
+      bookingId: booking.id,
+    });
   });
   if (notification) publishCreated(notification);
   const updated = await findOne(id, user);
