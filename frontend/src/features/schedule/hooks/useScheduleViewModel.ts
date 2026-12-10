@@ -8,13 +8,8 @@ import {
   useScheduleSubscription,
 } from "@/features/realtime/RealtimeProvider";
 import type { ApiBooking } from "@/models/booking";
-import type { BookingDetail, ScheduleCourt, ScheduleDate, ScheduleSlot } from "@/models/schedule";
-import {
-  formatBookingDate,
-  formatMoney,
-  formatTimeRange,
-  toDateKey,
-} from "@/shared/format";
+import type { ScheduleCourt, ScheduleDate, ScheduleSlot } from "@/models/schedule";
+import { toDateKey } from "@/shared/format";
 
 const WEEKDAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const DEFAULT_OPEN_TIME = "06:00";
@@ -61,22 +56,8 @@ function buildDates(count = 6): ScheduleDate[] {
   });
 }
 
-function toDetail(booking: ApiBooking): BookingDetail {
-  return {
-    title: `${booking.court?.name ?? "Sân"} · ${formatBookingDate(booking.bookingDate)} · ${booking.startTime.slice(0, 5)}`,
-    rows: [
-      ["Người đặt", booking.contactName],
-      ["Số điện thoại", booking.contactPhone],
-      ["Thời gian", formatTimeRange(booking.startTime, booking.endTime)],
-      ["Tiền sân", formatMoney(booking.totalAmount)],
-      ["Thanh toán", booking.paymentStatus === "paid" ? "Đã thanh toán" : "Trả tại sân"],
-    ],
-  };
-}
-
 type ScheduleSnapshot = {
   courts: ScheduleCourt[];
-  bookings: ApiBooking[];
   isClosed: boolean;
 };
 
@@ -96,9 +77,6 @@ export function useScheduleViewModel() {
   const cacheKey = venueId === null ? null : `${venueId}:${dateKey}`;
   const cached = cacheKey === null ? undefined : scheduleCache.get(cacheKey);
   const [courts, setCourts] = useState<ScheduleCourt[]>(cached?.courts ?? []);
-  const [bookings, setBookings] = useState<ApiBooking[]>(cached?.bookings ?? []);
-  const [selectedBookingId, setSelectedBookingId] = useState<number | null>(null);
-  const [isBookingDetailVisible, setBookingDetailVisible] = useState(false);
   const [loading, setLoading] = useState(cached === undefined);
   const [error, setError] = useState("");
   const [isClosed, setIsClosed] = useState(cached?.isClosed ?? false);
@@ -129,7 +107,6 @@ export function useScheduleViewModel() {
       const previous = scheduleCache.get(cacheKey);
       if (previous) {
         setCourts(previous.courts);
-        setBookings(previous.bookings);
         setIsClosed(previous.isClosed);
       }
       setLoading(previous === undefined);
@@ -140,7 +117,6 @@ export function useScheduleViewModel() {
       ])
         .then(([venue, dayBookings]) => {
           if (!active) return;
-          setBookings(dayBookings);
           const openingHours = venue.operatingHours?.find(
             (hours) => hours.dayOfWeek === selectedDayOfWeek,
           );
@@ -175,7 +151,7 @@ export function useScheduleViewModel() {
               }),
             }));
           setCourts(nextCourts);
-          scheduleCache.set(cacheKey, { courts: nextCourts, bookings: dayBookings, isClosed: closed });
+          scheduleCache.set(cacheKey, { courts: nextCourts, isClosed: closed });
         })
         .catch((e) => {
           if (active && previous === undefined) {
@@ -192,33 +168,12 @@ export function useScheduleViewModel() {
     };
   }, [accessError, accessLoading, cacheKey, dateKey, reloadKey, selectedDayOfWeek, venueId]);
 
-  const selectDate = useCallback((index: number) => {
-    setSelectedDateIndex(index);
-    setBookingDetailVisible(false);
-  }, []);
-
-  const openBookingDetail = useCallback((bookingId: number) => {
-    setSelectedBookingId(bookingId);
-    setBookingDetailVisible(true);
-  }, []);
-
-  const closeBookingDetail = useCallback(() => setBookingDetailVisible(false), []);
-
-  const bookingDetail: BookingDetail = useMemo(() => {
-    const booking = bookings.find((item) => item.id === selectedBookingId);
-    if (!booking) return { title: "", rows: [] };
-    return toDetail(booking);
-  }, [bookings, selectedBookingId]);
-
   return {
     dates,
     courts,
-    bookingDetail,
+    requestReload,
     selectedDateIndex,
-    selectDate,
-    isBookingDetailVisible,
-    openBookingDetail,
-    closeBookingDetail,
+    selectDate: setSelectedDateIndex,
     loading,
     error,
     selectedDate,

@@ -10,11 +10,7 @@ import { ApiError } from '@/data/api/client';
 import { bookingRepository } from '@/data/repositories/bookingRepository';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useRealtimeRefresh } from '@/features/realtime/RealtimeProvider';
-import {
-  bookingStatusLabel,
-  bookingTimeLabel,
-  isHoldExpired,
-} from '@/features/booking/bookingView';
+import { bookingTimeLabel } from '@/features/booking/bookingView';
 import type { ApiBooking } from '@/models/booking';
 import { formatMoney } from '@/shared/format';
 import { colors } from '@/shared/theme';
@@ -22,7 +18,6 @@ import { colors } from '@/shared/theme';
 const guestBookingsCache = new Map<string, ApiBooking[]>();
 
 function paymentText(booking: ApiBooking) {
-  if (isHoldExpired(booking)) return 'Hết hạn giữ chỗ';
   switch (booking.paymentStatus) {
     case 'paid':
       return 'Đã thanh toán';
@@ -31,7 +26,7 @@ function paymentText(booking: ApiBooking) {
     case 'refunded':
       return 'Đã hoàn tiền';
     default:
-      return 'Chưa báo chuyển khoản';
+      return 'Chưa thanh toán';
   }
 }
 
@@ -51,8 +46,14 @@ export function GuestBookingsScreen() {
     setError('');
     try {
       const data = status === 'signedIn' ? await bookingRepository.listAll() : [];
-      guestBookingsCache.set(cacheKey, data);
-      setBookings(data);
+      const submitted = data.filter((booking) => {
+        const isUnpaidAppBooking = booking.source === 'app' && booking.paymentStatus === 'unpaid';
+        const wasOnlyHeld = booking.status === 'pending' ||
+          (booking.status === 'cancelled' && !booking.confirmedAt);
+        return !(isUnpaidAppBooking && wasOnlyHeld);
+      });
+      guestBookingsCache.set(cacheKey, submitted);
+      setBookings(submitted);
     } catch (loadError) {
       if (previous === undefined) {
         setError(
@@ -67,7 +68,7 @@ export function GuestBookingsScreen() {
   }, [cacheKey, status]);
 
   useRealtimeRefresh(
-    ['booking.checkout_created', 'booking.payment_reported', 'booking.status_changed'],
+    ['booking.payment_reported', 'booking.status_changed'],
     () => void load(),
     status === 'signedIn',
   );
@@ -143,11 +144,7 @@ export function GuestBookingsScreen() {
         ) : (
           <View className="mt-5 gap-3">
             {bookings.map((booking) => {
-              const expired = isHoldExpired(booking);
-              const canPay =
-                booking.paymentStatus === 'unpaid' &&
-                (booking.status === 'pending' || expired);
-              const confirmed = booking.status === 'confirmed';
+              const confirmed = booking.status === 'confirmed' || booking.status === 'completed';
               const cancelled = booking.status === 'cancelled';
               const cardClasses = confirmed
                 ? 'border-slot-available-outline bg-slot-available-background'
@@ -156,28 +153,22 @@ export function GuestBookingsScreen() {
                   : 'border-guest-outline bg-guest-surface';
               const badgeClasses = confirmed
                 ? 'border-slot-available-outline bg-guest-surface'
-                : cancelled || expired
+                : cancelled
                   ? 'border-error/30 bg-guest-surface'
-                  : booking.status === 'pending'
-                    ? 'border-slot-pending-background bg-slot-pending-background'
-                    : 'border-guest-outline bg-slot-booked-background';
+                  : 'border-slot-pending-background bg-slot-pending-background';
               const badgeTextClass = confirmed
                 ? 'text-slot-available-foreground'
-                : cancelled || expired
+                : cancelled
                   ? 'text-error'
-                  : booking.status === 'pending'
-                    ? 'text-slot-pending-foreground'
-                    : 'text-guest-on-surface-variant';
-              const statusLabel = cancelled ? 'Đã hủy' : bookingStatusLabel(booking);
+                  : 'text-slot-pending-foreground';
+              const statusLabel = confirmed ? 'Thành công' : cancelled ? 'Chủ sân đã hủy' : 'Chờ duyệt';
               return (
                 <Pressable
                   key={booking.id}
                   accessibilityRole="button"
                   onPress={() =>
                     router.push({
-                      pathname: canPay
-                        ? '/(guest)/booking/confirm'
-                        : '/(guest)/booking/success',
+                      pathname: '/(guest)/booking/success',
                       params: { bookingId: String(booking.id) },
                     })
                   }

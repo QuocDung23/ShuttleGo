@@ -1,3 +1,5 @@
+import { fetch as expoFetch } from 'expo/fetch';
+
 import type { ApiErrorBody } from '@/models/auth';
 
 export class ApiError extends Error {
@@ -20,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-function getBaseUrl() {
+export function getBaseUrl() {
   const url = process.env.EXPO_PUBLIC_API_URL;
   if (!url) {
     throw new ApiError(0, null, 'Chưa cấu hình EXPO_PUBLIC_API_URL.');
@@ -54,18 +56,22 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const multipart = body instanceof FormData;
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   if (auth && authToken) headers.Authorization = `Bearer ${authToken}`;
 
   let res: Response;
   try {
-    res = await fetch(`${getBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`, {
+    const send = multipart ? expoFetch : fetch;
+    res = await send(`${getBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: multipart ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, null, 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng hoặc địa chỉ API.');
+    throw new ApiError(0, null, multipart
+      ? 'Không gửi được ảnh. Vui lòng thử tải lại.'
+      : 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng hoặc địa chỉ API.');
   }
 
   const text = await res.text();

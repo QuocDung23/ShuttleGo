@@ -15,8 +15,3 @@ export type ScheduleCourt = {
   name: string;
   slots: ScheduleSlot[];
 };
-
-export type BookingDetail = {
-  title: string;
-  rows: [label: string, value: string][];
-};

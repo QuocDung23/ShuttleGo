@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import {
   Between,
   IsNull,
@@ -95,6 +95,9 @@ export async function findOne(id: number, user?: AuthUser) {
   const booking = await repo().findOne({ where: { id }, relations: DETAIL_RELATIONS });
   if (!booking) throw notFound(`Booking #${id} not found`);
   if (user) assertBookingAccess(user, booking);
+  if (user && user.role !== UserRole.ADMIN) {
+    booking.hasPaymentProof = await repo().existsBy({ id, paymentProofId: Not(IsNull()) });
+  }
   return booking;
 }
 
@@ -210,6 +213,10 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
 
     const before = { ...booking };
     manager.merge(Booking, booking, input);
+    if (booking.status === BookingStatus.CANCELLED && before.paymentStatus === PaymentStatus.UNPAID) {
+      booking.paymentProofId = null;
+      booking.paymentProofImage = null;
+    }
     assertTimeRange(booking.startTime, booking.endTime, 'booking time');
 
     const slotChanged =
@@ -305,42 +312,68 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
   return updated;
 }
 
+async function lockPlayerBooking(manager: EntityManager, id: number, user: AuthUser) {
+  const booking = await manager.getRepository(Booking).createQueryBuilder('booking')
+    .addSelect('booking.paymentProofId')
+    .where('booking.id = :id', { id })
+    .setLock('pessimistic_write')
+    .getOne();
+  if (!booking) throw notFound(`Booking #${id} not found`);
+  if (user.role !== UserRole.PLAYER || (booking.playerId !== user.id && booking.createdBy !== user.id)) {
+    throw forbidden('Bạn không có quyền gửi biên lai cho đặt sân này.');
+  }
+  return booking;
+}
+
+function assertActiveCheckout(booking: Booking) {
+  if (booking.status !== BookingStatus.PENDING || booking.paymentStatus !== PaymentStatus.UNPAID ||
+      !booking.holdExpiresAt || booking.holdExpiresAt.getTime() <= Date.now()) {
+    throw conflict('Đơn không còn giữ chỗ để báo chuyển khoản. Vui lòng kiểm tra lại trạng thái đơn.');
+  }
+}
+
+export async function uploadPaymentProof(id: number, user: AuthUser, image: Buffer) {
+  await expirePendingCheckoutBookings();
+  return AppDataSource.transaction(async (manager) => {
+    const booking = await lockPlayerBooking(manager, id, user);
+    assertActiveCheckout(booking);
+    const proofId = randomUUID();
+    await manager.update(Booking, id, { paymentProofId: proofId, paymentProofImage: image });
+    return { proofId };
+  });
+}
+
+export async function readPaymentProof(id: number, user: AuthUser) {
+  if (user.role !== UserRole.PLAYER && user.role !== UserRole.OWNER) {
+    throw forbidden('Bạn không có quyền xem biên lai này.');
+  }
+  await expirePendingCheckoutBookings();
+  const booking = await repo().createQueryBuilder('booking')
+    .leftJoinAndSelect('booking.court', 'court')
+    .leftJoinAndSelect('court.venue', 'venue')
+    .addSelect('booking.paymentProofImage')
+    .where('booking.id = :id', { id })
+    .getOne();
+  if (!booking) throw notFound(`Booking #${id} not found`);
+  assertBookingAccess(user, booking);
+  if (!booking.paymentProofImage) throw notFound('Đơn này chưa có ảnh biên lai.');
+  return booking.paymentProofImage;
+}
+
 /**
  * Player payment claim. This is the only PATCH action a player may take:
  * they report a transfer, the server clears the hold and keeps status pending
  * for the owner to verify. All other booking fields stay server-owned.
  */
-export async function claimPayment(id: number, user: AuthUser) {
+export async function claimPayment(id: number, user: AuthUser, proofId: string) {
   await expirePendingCheckoutBookings();
   const notification = await AppDataSource.transaction(async (manager) => {
-    // Lock the row itself (no joins) so the lock works on Postgres even when
-    // relations are nullable; the ownership check only needs the id columns.
-    const booking = await manager.findOne(Booking, {
-      where: { id },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!booking) throw notFound(`Booking #${id} not found`);
-
-    if (
-      user.role !== UserRole.PLAYER ||
-      (booking.playerId !== user.id && booking.createdBy !== user.id)
-    ) {
-      throw forbidden('Bạn không có quyền báo chuyển khoản cho đặt sân này.');
+    const booking = await lockPlayerBooking(manager, id, user);
+    if (booking.paymentProofId === proofId && booking.paymentStatus !== PaymentStatus.UNPAID) return null;
+    assertActiveCheckout(booking);
+    if (booking.paymentProofId !== proofId) {
+      throw conflict('Vui lòng tải lại ảnh biên lai cho đơn này.');
     }
-    if (
-      booking.paymentStatus === PaymentStatus.UNPAID &&
-      booking.holdExpiresAt &&
-      booking.holdExpiresAt.getTime() <= Date.now()
-    ) {
-      throw conflict('Thời gian giữ chỗ đã hết. Vui lòng chọn giờ lại.');
-    }
-    if (booking.status !== BookingStatus.PENDING) {
-      throw conflict('Đặt sân không còn ở trạng thái chờ xử lý.');
-    }
-    if (booking.paymentStatus !== PaymentStatus.UNPAID) {
-      throw conflict('Đặt sân này đã được báo chuyển khoản.');
-    }
-    if (!booking.holdExpiresAt) throw conflict('Đặt sân này không còn thời gian giữ chỗ.');
 
     const before = { ...booking };
     booking.paymentStatus = PaymentStatus.PENDING_VERIFICATION;
@@ -363,15 +396,15 @@ export async function claimPayment(id: number, user: AuthUser) {
     return persistForUser(manager, {
       userId: court.venue.ownerId,
       type: NotificationType.PAYMENT_REPORTED,
-      title: 'Đã đặt sân',
-      body: `${reporterName} đã đặt ${court.name} ngày ${booking.bookingDate}, ${timeRange}.`,
+      title: 'Có biên lai chờ xác nhận',
+      body: `${reporterName} đã báo chuyển khoản cho ${court.name} ngày ${booking.bookingDate}, ${timeRange}.`,
       bookingId: booking.id,
     });
   });
   if (notification) publishCreated(notification);
   const updated = await findOne(id, user);
   const venue = updated.court?.venue;
-  if (venue) {
+  if (venue && notification) {
     realtime.users([venue.ownerId, user.id], 'booking.payment_reported', {
       bookingId: updated.id,
       venueId: venue.id,
@@ -388,7 +421,6 @@ export async function cancelPendingCheckout(id: number, user: AuthUser) {
   if (user.role !== UserRole.PLAYER) throw forbidden('Chỉ người đặt mới có thể hủy giữ chỗ.');
   await expirePendingCheckoutBookings();
 
-  let notification: Notification | null = null;
   await AppDataSource.transaction(async (manager) => {
     const booking = await manager.findOne(Booking, {
       where: { id },
@@ -410,24 +442,12 @@ export async function cancelPendingCheckout(id: number, user: AuthUser) {
     booking.status = BookingStatus.CANCELLED;
     booking.cancelledBy = user.id;
     booking.cancelReason = 'Người chơi hủy giữ chỗ';
+    booking.paymentProofId = null;
+    booking.paymentProofImage = null;
     booking.holdExpiresAt = null;
     applyStatusTimestamps(booking, before);
     await manager.save(booking);
-    const court = await manager.findOne(Court, {
-      where: { id: booking.courtId },
-      relations: { venue: true },
-    });
-    if (court?.venue) {
-      notification = await persistForUser(manager, {
-        userId: court.venue.ownerId,
-        type: NotificationType.BOOKING_CANCELLED,
-        title: 'Người chơi đã hủy đặt sân',
-        body: `Lịch ${booking.bookingDate}, ${booking.startTime}–${booking.endTime} đã được người chơi hủy.`,
-        bookingId: booking.id,
-      });
-    }
   });
-  if (notification) publishCreated(notification);
 
   const cancelled = await findOne(id, user);
   const venueId = cancelled.court?.venueId;

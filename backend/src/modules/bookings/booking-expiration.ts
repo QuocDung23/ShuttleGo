@@ -56,6 +56,8 @@ export async function expirePendingCheckoutBookings() {
       cancelledAt: new Date(),
       cancelReason: 'Hết hạn giữ chỗ',
       holdExpiresAt: null,
+      paymentProofId: null,
+      paymentProofImage: null,
     })
     .where('status = :pending', { pending: BookingStatus.PENDING })
     .andWhere('source = :source', { source: BookingSource.APP })

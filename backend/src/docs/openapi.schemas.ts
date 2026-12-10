@@ -369,6 +369,7 @@ export const openApiSchemas = {
       id: { type: 'integer' },
       code: { type: 'string' },
       ...bookingWritable,
+      hasPaymentProof: { type: 'boolean' },
       paidAt: dateTime,
       cancelReason: { type: 'string', maxLength: 255, nullable: true },
       cancelledBy: nullableId,
@@ -402,9 +403,10 @@ export const openApiSchemas = {
   },
   PaymentClaimInput: {
     type: 'object',
-    required: ['paymentStatus'],
+    required: ['paymentStatus', 'proofId'],
     additionalProperties: false,
     properties: {
+      proofId: { type: 'string', format: 'uuid' },
       paymentStatus: { type: 'string', enum: [PaymentStatus.PENDING_VERIFICATION] },
     },
   },

@@ -7,6 +7,7 @@ import {
   queryBookingsSchema,
   updateBookingSchema,
 } from '@/modules/bookings/bookings.schema.js';
+import { parsePaymentProof, paymentProofType } from '@/modules/bookings/payment-proof.js';
 import * as service from '@/modules/bookings/bookings.service.js';
 import { renderCreated, renderNoContent, renderOk } from '@/views/json.view.js';
 
@@ -27,8 +28,8 @@ export async function update(req: Request, res: Response) {
   const id = parseId(req.params.id);
   if (user.role === UserRole.PLAYER) {
     // Players may only report a transfer; strict schema blocks field tampering.
-    claimPaymentSchema.parse(req.body);
-    renderOk(res, await service.claimPayment(id, user));
+    const { proofId } = claimPaymentSchema.parse(req.body);
+    renderOk(res, await service.claimPayment(id, user, proofId));
     return;
   }
   renderOk(res, await service.update(id, updateBookingSchema.parse(req.body), user));
@@ -44,4 +45,18 @@ export async function cancelPendingCheckout(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   await service.remove(parseId(req.params.id), req.user!);
   renderNoContent(res);
+}
+
+export async function uploadPaymentProof(req: Request, res: Response) {
+  const id = parseId(req.params.id);
+  const image = await parsePaymentProof(req.get('content-type') ?? '', req.body);
+  renderCreated(res, await service.uploadPaymentProof(id, req.user!, image));
+}
+
+export async function readPaymentProof(req: Request, res: Response) {
+  const image = await service.readPaymentProof(parseId(req.params.id), req.user!);
+  res.set('Cache-Control', 'private, no-store')
+    .set('X-Content-Type-Options', 'nosniff')
+    .type(paymentProofType(image))
+    .send(image);
 }

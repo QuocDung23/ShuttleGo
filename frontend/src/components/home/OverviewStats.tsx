@@ -1,32 +1,40 @@
-import { View } from "react-native";
+import { SymbolView } from 'expo-symbols';
+import { Pressable, View } from 'react-native';
 
-import { OwnerCard, OwnerText } from "@/components/ui/owner-ui";
+import { OwnerText, ownerColors } from '@/components/ui/owner-ui';
 
 export function OverviewStats({
-  pendingCount,
-  occupancyLabel,
+  bookedHours,
+  onOpenSchedule,
 }: {
-  pendingCount: number;
-  occupancyLabel: string;
+  bookedHours: number;
+  onOpenSchedule: () => void;
 }) {
+  const hoursLabel = `${bookedHours.toLocaleString('vi-VN')} giờ đã đặt`;
+
   return (
-    <View className="flex-row gap-2">
-      <OwnerCard className="h-[84px] flex-1 justify-center gap-1 p-3.5">
-        <OwnerText tone="muted" className="text-caption">
-          Đơn chờ duyệt
-        </OwnerText>
-        <OwnerText className="font-familjen-bold text-headline">
-          {pendingCount}
-        </OwnerText>
-      </OwnerCard>
-      <OwnerCard className="h-[84px] flex-1 justify-center gap-1 p-3.5">
-        <OwnerText tone="muted" className="text-caption">
-          Hôm nay đã kín
-        </OwnerText>
-        <OwnerText className="font-familjen-bold text-headline">
-          {occupancyLabel}
-        </OwnerText>
-      </OwnerCard>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Lịch hôm nay, ${hoursLabel}`}
+      onPress={onOpenSchedule}
+      className="min-h-[76px] flex-row items-center gap-3 rounded-2xl border border-divider bg-surface-container-low px-4 py-3 active:bg-surface-container"
+    >
+      <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary-container">
+        <SymbolView
+          name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }}
+          size={20}
+          tintColor={ownerColors.accentInk}
+        />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <OwnerText className="font-familjen-semibold text-title-sm">Lịch hôm nay</OwnerText>
+        <OwnerText tone="muted" className="text-body">{hoursLabel}</OwnerText>
+      </View>
+      <SymbolView
+        name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+        size={18}
+        tintColor={ownerColors.muted}
+      />
+    </Pressable>
   );
 }

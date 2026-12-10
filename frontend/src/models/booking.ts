@@ -3,6 +3,7 @@ export type PendingBooking = {
   customerName: string;
   time: string;
   details: string;
+  paymentStatus: BookingPaymentStatus;
   /** Present when built from an API booking; used to open a chat with the player. */
   playerId?: number | null;
   customerPhone?: string;
@@ -92,6 +93,7 @@ export type ApiBooking = {
   paymentMethod: BookingPaymentMethod | null;
   paymentStatus: BookingPaymentStatus;
   proofImageUrl: string | null;
+  hasPaymentProof?: boolean;
   holdExpiresAt?: string | null;
   paidAt: string | null;
   confirmedAt: string | null;

@@ -41,7 +41,7 @@ export const updateBookingSchema = createBookingSchema
 
 /** The only PATCH body a player may send; extra fields are rejected. */
 export const claimPaymentSchema = z
-  .object({ paymentStatus: z.literal(PaymentStatus.PENDING_VERIFICATION) })
+  .object({ paymentStatus: z.literal(PaymentStatus.PENDING_VERIFICATION), proofId: z.uuid() })
   .strict();
 
 export const queryBookingsSchema = z.object({

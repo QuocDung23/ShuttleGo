@@ -54,6 +54,8 @@ SHUTTLEGO_XCTEST=1 EXPO_PUBLIC_API_URL=http://127.0.0.1:3137/api npx expo prebui
 open ios/LTDD.xcworkspace
 ```
 
+Với các test checkout, thêm một ảnh PNG vào thư viện Simulator trước khi chạy. Từ `frontend/` có thể dùng `xcrun simctl addmedia booted assets/images/icon.png` trên Simulator kiểm thử.
+
 Chọn scheme `ShuttleGoUITests` và iOS Simulator, sau đó nhấn **⌘U**. Trong Test Navigator, có thể chạy riêng từng lớp: `AuthUITests`, `SlotUITests`, `BookingUITests`, `OwnerUITests`, hoặc `NotificationUITests`. Nếu workspace đã được tạo, sau khi đổi test target có thể chạy `ruby uitests/configure-target.rb ios vn.shuttlego.app`.
 
 Lưu kết quả thành `.xcresult` để mở trong Xcode và xem từng assertion, screenshot, activity log:

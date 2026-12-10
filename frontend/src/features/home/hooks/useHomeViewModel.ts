@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { bookingRepository } from "@/data/repositories/bookingRepository";
-import { venueRepository } from "@/data/repositories/venueRepository";
-import { toPendingBooking } from "@/features/booking/bookingView";
 import { usePendingBookingCount } from "@/features/home/PendingBookingCountContext";
 import { useRealtimeRefresh } from "@/features/realtime/RealtimeProvider";
 import { useOwnerVenueAccess } from "@/features/venue/useOwnerVenueAccess";
-import type { PendingBooking } from "@/models/booking";
-import { closeMinutes, openMinutes } from "@/features/venue/ownerSetupContext";
+import type { ApiBooking } from "@/models/booking";
 import { timeToMinutes, toDateKey } from "@/shared/format";
 
 type HomeSnapshot = {
-  venueName: string;
-  occupancyLabel: string;
-  pendingBookings: PendingBooking[];
+  bookedHours: number;
+  pendingBookings: ApiBooking[];
 };
 
 const homeCache = new Map<number, HomeSnapshot>();
@@ -23,16 +19,16 @@ export function useHomeViewModel() {
   const venueId = primaryVenue?.id ?? null;
   const cached = venueId === null ? undefined : homeCache.get(venueId);
   const { setCount: setPendingCount } = usePendingBookingCount();
-  const [venueName, setVenueName] = useState(cached?.venueName ?? "");
-  const [occupancyLabel, setOccupancyLabel] = useState(cached?.occupancyLabel ?? "0/0 giờ");
-  const [pendingBookings, setPendingBookings] = useState<PendingBooking[]>(cached?.pendingBookings ?? []);
+  const [bookedHours, setBookedHours] = useState(cached?.bookedHours ?? 0);
+  const [pendingBookings, setPendingBookings] = useState<ApiBooking[]>(cached?.pendingBookings ?? []);
   const [loading, setLoading] = useState(cached === undefined);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
+  const reload = useCallback(() => setReloadKey((value) => value + 1), []);
   useRealtimeRefresh(
     ["booking.payment_reported", "booking.status_changed"],
-    () => setReloadKey((value) => value + 1),
+    reload,
   );
 
   useEffect(() => {
@@ -52,40 +48,32 @@ export function useHomeViewModel() {
 
       const previous = homeCache.get(venueId);
       if (previous) {
-        setVenueName(previous.venueName);
-        setOccupancyLabel(previous.occupancyLabel);
+        setBookedHours(previous.bookedHours);
         setPendingBookings(previous.pendingBookings);
       }
       setLoading(previous === undefined);
       setError("");
-      setVenueName(primaryVenue?.name ?? previous?.venueName ?? "");
 
       void Promise.all([
-        venueRepository.get(venueId),
-        bookingRepository.list({ venueId, status: "pending", limit: 100 }),
-        bookingRepository.list({ venueId, date: toDateKey(new Date()), limit: 100 }),
+        bookingRepository.listAll({ venueId, status: "pending" }),
+        bookingRepository.listAll({ venueId, date: toDateKey(new Date()) }),
       ])
-        .then(([venue, pendingRes, todayRes]) => {
+        .then(([nextPendingBookings, todayBookings]) => {
           if (!active) return;
-          const nextPendingBookings = pendingRes.data.map(toPendingBooking);
           setPendingBookings(nextPendingBookings);
-          setPendingCount(pendingRes.meta.total);
+          setPendingCount(nextPendingBookings.length);
 
-          const courtCount = venue.courts?.filter((court) => court.isActive !== false).length ?? 0;
-          const totalHours = ((closeMinutes - openMinutes) / 60) * courtCount;
-          const bookedMinutes = todayRes.data
+          const bookedMinutes = todayBookings
             .filter((booking) => booking.status !== "cancelled")
             .reduce(
               (sum, booking) =>
                 sum + Math.max(0, timeToMinutes(booking.endTime) - timeToMinutes(booking.startTime)),
               0,
             );
-          const bookedHours = Math.round((bookedMinutes / 60) * 10) / 10;
-          const nextOccupancyLabel = `${bookedHours}/${totalHours} giờ`;
-          setOccupancyLabel(nextOccupancyLabel);
+          const nextBookedHours = Math.round((bookedMinutes / 60) * 10) / 10;
+          setBookedHours(nextBookedHours);
           homeCache.set(venueId, {
-            venueName: primaryVenue?.name ?? venue.name,
-            occupancyLabel: nextOccupancyLabel,
+            bookedHours: nextBookedHours,
             pendingBookings: nextPendingBookings,
           });
         })
@@ -102,24 +90,27 @@ export function useHomeViewModel() {
     return () => {
       active = false;
     };
-  }, [accessError, accessLoading, primaryVenue?.name, reloadKey, setPendingCount, venueId]);
+  }, [accessError, accessLoading, reloadKey, setPendingCount, venueId]);
 
-  const resolveBooking = useCallback(async (id: string, status: "confirmed" | "cancelled") => {
-    try {
-      await bookingRepository.updateStatus(Number(id), status);
-      setPendingBookings((current) => {
-        const next = current.filter((booking) => booking.id !== id);
-        if (venueId !== null) {
-          const snapshot = homeCache.get(venueId);
-          if (snapshot) homeCache.set(venueId, { ...snapshot, pendingBookings: next });
-        }
-        return next;
-      });
-      setPendingCount((current) => Math.max(0, current - 1));
-    } catch {
-      // Keep the booking in the list so the owner can retry.
+  const removeResolvedBooking = (id: number) => {
+    const snapshot = venueId === null ? undefined : homeCache.get(venueId);
+    if (snapshot && venueId !== null) {
+      const next = snapshot.pendingBookings.filter((booking) => booking.id !== id);
+      homeCache.set(venueId, { ...snapshot, pendingBookings: next });
+      setPendingCount(next.length);
     }
-  }, [setPendingCount, venueId]);
+    setPendingBookings((current) => current.filter((booking) => booking.id !== id));
+    reload();
+  };
 
-  return { venueName, occupancyLabel, pendingBookings, resolveBooking, loading, error };
+  const resolveBooking = async (booking: ApiBooking, status: "confirmed" | "cancelled") => {
+    const markPaid = status === "confirmed" && booking.paymentStatus === "pending_verification";
+    await bookingRepository.updateStatus(booking.id, status, markPaid);
+    removeResolvedBooking(booking.id);
+  };
+
+  return {
+    venueName: primaryVenue?.name ?? "",
+    bookedHours, pendingBookings, reload, loading, error, resolveBooking,
+  };
 }

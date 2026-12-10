@@ -78,8 +78,8 @@ final class OwnerUITests: ShuttleGoUIFixture {
         let id = try fixture("OWNER_PAYMENT_BOOKING_ID")
         let (app, booking) = try openSeededBooking(id)
         tapVisible(booking, in: app)
-        XCTAssertTrue(app.buttons["Duyệt"].waitForExistence(timeout: 10))
-        app.buttons["Duyệt"].tap()
+        XCTAssertTrue(app.buttons["Xác nhận đã nhận tiền"].waitForExistence(timeout: 10))
+        app.buttons["Xác nhận đã nhận tiền"].tap()
 
         let result = try await apiBooking(id, phone: fixture("OWNER_PHONE"))
         XCTAssertEqual(result["paymentStatus"] as? String, "paid")
@@ -96,6 +96,15 @@ final class OwnerUITests: ShuttleGoUIFixture {
         let booking = app.descendants(matching: .any)
             .matching(identifier: "owner-booking-\(id)").firstMatch
         XCTAssertTrue(booking.waitForExistence(timeout: 25), "Open schedule did not refresh after the player reported payment.")
+        let grid = app.scrollViews["owner-schedule-grid"]
+        XCTAssertTrue(grid.exists)
+        for _ in 0..<8 where !booking.isHittable { grid.swipeLeft() }
+        tapVisible(booking, in: app)
+        let proof = app.buttons["Phóng to ảnh biên lai"]
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: proof)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed)
+        tapVisible(proof, in: app)
+        XCTAssertTrue(app.buttons["Về chi tiết đơn"].waitForExistence(timeout: 10))
     }
 
     @MainActor func testOWN10ScheduleShowsOneBookingAfterAppReconnects() async throws {

@@ -1,6 +1,23 @@
 import XCTest
 
 final class BookingUITests: ShuttleGoUIFixture {
+    @MainActor private func attachReceipt(in app: XCUIApplication) {
+        tapVisible(app.buttons["Tải ảnh biên lai"], in: app)
+        let grid = app.descendants(matching: .any).matching(identifier: "PXGGridLayout-Group").firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 10), "Add a test PNG to Simulator Photos before running checkout tests.")
+        // The iOS picker exposes these thumbnails as a single accessibility element.
+        let frame = grid.frame
+        let firstTile = frame.width / 6
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.minX + firstTile, dy: frame.minY + firstTile))
+            .tap()
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "enabled == true"),
+            object: app.buttons["Tôi đã chuyển khoản"]
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
+    }
+
     @MainActor func testBOOK01CheckoutSummaryMatchesSelectedSlot() throws {
         let app = try signIn()
         try openBooking(in: app)
@@ -22,6 +39,9 @@ final class BookingUITests: ShuttleGoUIFixture {
 
         let transfer = app.buttons["Tôi đã chuyển khoản"]
         XCTAssertTrue(transfer.waitForExistence(timeout: 15))
+        XCTAssertFalse(transfer.isEnabled)
+        attachReceipt(in: app)
+        XCTAssertTrue(transfer.isEnabled)
         tapVisible(transfer, in: app)
         XCTAssertTrue(app.staticTexts["Chi tiết đơn"].waitForExistence(timeout: 15))
 
@@ -47,6 +67,9 @@ final class BookingUITests: ShuttleGoUIFixture {
 
         let transfer = app.buttons["Tôi đã chuyển khoản"]
         XCTAssertTrue(transfer.waitForExistence(timeout: 15))
+        XCTAssertFalse(transfer.isEnabled)
+        attachReceipt(in: app)
+        XCTAssertTrue(transfer.isEnabled)
         tapVisible(transfer, in: app)
         XCTAssertTrue(app.staticTexts["Chi tiết đơn"].waitForExistence(timeout: 20))
         app.open(try XCTUnwrap(URL(string: "ltdd://my-bookings")))
