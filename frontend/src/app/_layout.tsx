@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="(guest)" />
           <Stack.Screen name="(owner)" />
           <Stack.Screen name="admin" />
+          <Stack.Screen name="messages" />
         </Stack>
         {mainPaths.includes(pathname) && <AppTabs />}
         {['/admin/courts', '/admin/approvals'].includes(pathname) && <AdminTabs />}

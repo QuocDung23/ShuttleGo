@@ -7,7 +7,10 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { OwnerButton, OwnerCard, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
 import { bookingRepository } from '@/data/repositories/bookingRepository';
+import { ChatAvatar } from '@/components/chat/ChatAvatar';
+import { useAuth } from '@/features/auth/AuthContext';
 import { bookingStatusLabel } from '@/features/booking/bookingView';
+import { chatBookingRef, useOpenChat } from '@/features/chat/useOpenChat';
 import type { ApiBooking } from '@/models/booking';
 import { useRealtimeRefresh } from '@/features/realtime/RealtimeProvider';
 import { formatBookingDate, formatMoney, formatTimeRange } from '@/shared/format';
@@ -60,6 +63,8 @@ export default function BookingSuccessPage() {
   const params = useLocalSearchParams<{ bookingId?: string }>();
   const bookingId = Number(params.bookingId);
   const [booking, setBooking] = useState<ApiBooking | null>(null);
+  const { user } = useAuth();
+  const openChat = useOpenChat();
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -188,6 +193,43 @@ export default function BookingSuccessPage() {
             <DetailRow label="Sân" value={booking.court?.name ?? 'Sân'} />
             <DetailRow label="Mã đơn" value={booking.code} />
           </OwnerCard>
+
+          {venue && user?.role === 'player' ? (
+            <View className="flex-row items-center gap-3 rounded-3xl border border-divider bg-surface py-3 pl-4 pr-3">
+              <ChatAvatar name={venue.name} />
+              <View className="min-w-0 flex-1">
+                <OwnerText numberOfLines={1} className="font-familjen-semibold text-label">
+                  {venue.name}
+                </OwnerText>
+                <OwnerText tone="muted" className="text-body-sm">
+                  Chủ sân
+                </OwnerText>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  openChat({
+                    venueId: venue.id,
+                    venueName: venue.name,
+                    playerId: user.id,
+                    playerName: user.fullName,
+                    playerPhone: user.phone,
+                    booking: chatBookingRef(booking),
+                  })
+                }
+                className="min-h-12 flex-row items-center gap-2 rounded-full border border-outline px-4 active:bg-surface-container"
+              >
+                <SymbolView
+                  name={{ ios: 'message', android: 'chat_bubble_outline', web: 'chat_bubble_outline' }}
+                  size={20}
+                  tintColor={colors.primary}
+                />
+                <OwnerText tone="primary" className="font-familjen-semibold text-label">
+                  Nhắn tin
+                </OwnerText>
+              </Pressable>
+            </View>
+          ) : null}
 
           <OwnerCard className="gap-4">
             <OwnerText className="font-familjen-semibold text-title text-guest-on-surface">

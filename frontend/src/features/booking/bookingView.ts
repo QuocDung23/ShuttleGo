@@ -60,6 +60,10 @@ export function toPendingBooking(booking: ApiBooking): PendingBooking {
     customerName: booking.contactName,
     time: bookingTimeLabel(booking),
     details: detailsLabel(booking),
+    playerId: booking.playerId,
+    customerPhone: booking.contactPhone,
+    code: booking.code,
+    bookingStatus: booking.status,
   };
 }
 
