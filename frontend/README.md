@@ -47,6 +47,17 @@ In the output, you'll find options to open the app in a
 
 This project uses [Expo Router](https://docs.expo.dev/router/introduction). Keep route files in `src/app`; screens and feature-specific components live in `src/features`.
 
+## Test banner thông báo trên iOS
+
+- **iPhone thật với Expo Go.** Chạy `npx expo start --go`, mở ShuttleGo
+  trên iPhone cùng mạng với backend, đăng nhập tài khoản chủ sân và cho phép
+  thông báo. Giữ app đang mở rồi đặt sân bằng tài khoản khách trên một phiên
+  khác. App hiển thị banner iOS khi nhận sự kiện realtime.
+- **iOS Simulator khi app đã đóng.** Dùng bản development đã cấp quyền thông báo
+  và cấu hình [backend local](../backend/README.md#test-banner-ios-simulator-từ-backend-local)
+  với ID người nhận hoặc `*` cho tất cả tài khoản local. Đóng app trên Simulator,
+  sau đó tạo đơn từ phiên khách khác.
+
 ## Source structure
 
 - `src/app`: Expo Router route entries

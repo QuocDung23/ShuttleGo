@@ -42,6 +42,22 @@ Upgrade cho `/socket.io/`; khi chạy nhiều backend instance cần sticky sess
 adapter trước khi scale. Nếu WebSocket bị chặn, Socket.IO tự fallback transport và REST
 vẫn hoạt động độc lập.
 
+## Test banner iOS Simulator từ backend local
+
+Mở bản development trên iOS Simulator và cấp quyền thông báo một lần.
+Khởi động backend trên cùng máy Mac với Simulator:
+
+```sh
+IOS_SIMULATOR_PUSH_DEVICE=booted IOS_SIMULATOR_PUSH_USER_ID=42 npm run dev
+```
+
+Thay `42` bằng ID tài khoản nhận thông báo hoặc dùng `IOS_SIMULATOR_PUSH_USER_ID='*'`
+để xem thông báo của tất cả tài khoản local trên một Simulator.
+Nếu mở nhiều Simulator, dùng
+UDID từ `xcrun simctl list devices booted` thay cho `booted`. Đóng app trên Simulator,
+rồi dùng một phiên khác với tài khoản khách để đặt sân của chủ sân đó. Backend
+gửi nội dung thông báo đã lưu qua `simctl push`. Lỗi gửi banner không làm hỏng đơn đặt.
+
 ## Cấu trúc
 
 ```
