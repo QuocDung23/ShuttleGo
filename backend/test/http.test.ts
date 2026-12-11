@@ -300,7 +300,7 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
 
   test('NOTI-05 | a venue application notifies admins and approval notifies its owner', async () => {
     const approvalTitle = 'Bạn có 1 yêu cầu duyệt tài khoản mới';
-    const requests = async () => (await notifications(admin)).filter((item) => item.title === approvalTitle);
+    const requests = async () => (await notifications(admin, reviewerId)).filter((item) => item.title === approvalTitle);
     const initialCount = (await requests()).length;
     const applicant = await register(UserRole.OWNER);
     assert.equal((await requests()).length, initialCount);
@@ -368,21 +368,27 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
 
   test('BOOK-07 | an expired checkout no longer blocks selection', async () => {
     const booking = await createBooking('12:00', '13:00');
+    const payment = await paymentClaim(booking.id);
     const slot = () => hold(otherPlayer.token, courts[0].id, '12:00', '13:00');
     assert.equal((await slot()).status, 409);
     await AppDataSource.getRepository(Booking).update(booking.id, {
       holdExpiresAt: new Date(Date.now() - 1000),
     });
     assert.equal((await slot()).status, 201);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, payment)).status, 409);
+    assert.equal((await request(`/bookings/${booking.id}`, 'GET', player.token)).body.hasPaymentProof, false);
   });
 
-  test('BOOK-08 | cancelling checkout makes the slot available again', async () => {
+  test('BOOK-08 | cancelling checkout releases the slot without notifying the owner', async () => {
     const booking = await createBooking('10:00', '11:00');
+    await paymentClaim(booking.id);
     assert.equal((await hold(otherPlayer.token, courts[0].id, '10:00', '11:00')).status, 409);
     const cancelled = await request(`/bookings/${booking.id}/cancel`, 'POST', player.token);
     assert.equal(cancelled.status, 200);
     assert.equal(cancelled.body.status, 'cancelled');
+    assert.equal(cancelled.body.hasPaymentProof, false);
     assert.equal((await hold(otherPlayer.token, courts[0].id, '10:00', '11:00')).status, 201);
+    assert.ok(!(await notifications(owner.token)).some((item) => item.bookingId === booking.id));
   });
 
 
@@ -400,8 +406,9 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     assert.equal(history.body.data.filter((item: { startTime: string }) => item.startTime.startsWith('19:00')).length, 1);
   });
 
-  async function notifications(accessToken: string) {
-    const result = await request('/notifications', 'GET', accessToken);
+  async function notifications(accessToken: string, userId?: number) {
+    const path = userId ? `/notifications?userId=${userId}` : '/notifications';
+    const result = await request(path, 'GET', accessToken);
     assert.equal(result.status, 200, JSON.stringify(result.body));
     return result.body.data as { id: number; type: string; title: string; body: string; bookingId?: number | null }[];
   }
@@ -441,6 +448,23 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     assert.equal(original.body.status, 'pending');
   });
 
+  const receipt = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64');
+
+  async function uploadReceipt(id: number, accessToken = player.token) {
+    const form = new FormData();
+    form.append('image', new Blob([receipt], { type: 'image/png' }), 'receipt.png');
+    return fetch(`${baseUrl}/bookings/${id}/payment-proof`, {
+      method: 'POST', headers: { Authorization: `Bearer ${accessToken}` }, body: form,
+    });
+  }
+
+  async function paymentClaim(id: number) {
+    const upload = await uploadReceipt(id);
+    assert.equal(upload.status, 201, await upload.clone().text());
+    const { proofId } = await upload.json();
+    return { paymentStatus: 'pending_verification', proofId };
+  }
+
   test('NOTI-02 | booking notifications wait for the player to report payment', async () => {
     const booking = await createBooking('15:00', '16:00');
     for (const accessToken of [owner.token, player.token]) {
@@ -448,20 +472,36 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     }
     assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, {
       paymentStatus: 'pending_verification',
-    })).status, 200);
+    })).status, 400);
+    const invalid = new FormData();
+    invalid.append('image', new Blob(['invalid'], { type: 'image/png' }), 'fake.png');
+    const invalidUpload = await fetch(`${baseUrl}/bookings/${booking.id}/payment-proof`, {
+      method: 'POST', headers: { Authorization: `Bearer ${player.token}` }, body: invalid,
+    });
+    assert.equal(invalidUpload.status, 400);
+    const stale = await paymentClaim(booking.id);
+    const current = await paymentClaim(booking.id);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, stale)).status, 409);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, current)).status, 200);
+    const read = await fetch(`${baseUrl}/bookings/${booking.id}/payment-proof`, {
+      headers: { Authorization: `Bearer ${owner.token}` },
+    });
+    assert.equal(read.status, 200);
+    assert.deepEqual(Buffer.from(await read.arrayBuffer()), receipt);
+    assert.equal((await request(`/bookings/${booking.id}/payment-proof`, 'GET', otherOwner.token)).status, 403);
+    assert.equal((await request(`/bookings/${booking.id}/payment-proof`, 'GET', otherPlayer.token)).status, 403);
+    assert.equal((await uploadReceipt(booking.id, otherPlayer.token)).status, 403);
     await assertNotification('payment_reported', owner.token, booking.id);
     const ownerNotice = (await notifications(owner.token)).find((item) => item.bookingId === booking.id);
-    assert.equal(ownerNotice?.title, 'Đã đặt sân');
-    assert.ok(ownerNotice?.body.startsWith('Week 5 test account đã đặt '));
+    assert.equal(ownerNotice?.title, 'Có biên lai chờ xác nhận');
+    assert.ok(ownerNotice?.body.startsWith('Week 5 test account đã báo chuyển khoản cho '));
     assert.ok(ownerNotice?.body.includes('15:00–16:00'));
     assert.ok(!(await notifications(player.token)).some((item) => item.bookingId === booking.id));
   });
 
   test('NOTI-03 | confirming a booking saves a notification for its player', async () => {
     const booking = await createBooking('16:00', '17:00');
-    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, {
-      paymentStatus: 'pending_verification',
-    })).status, 200);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, await paymentClaim(booking.id))).status, 200);
     assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', owner.token, {
       status: 'confirmed',
     })).status, 200);
@@ -470,9 +510,7 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
 
   test('NOTI-04 | cancelling a booking saves a notification for its player', async () => {
     const booking = await createBooking('17:00', '18:00');
-    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, {
-      paymentStatus: 'pending_verification',
-    })).status, 200);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, await paymentClaim(booking.id))).status, 200);
     assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', owner.token, {
       status: 'cancelled', cancelReason: 'Sân cần bảo trì',
     })).status, 200);
@@ -494,9 +532,7 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
 
   test('NOTI-07 | payment verification saves a notification for the player', async () => {
     const booking = await createBooking('18:00', '19:00', 120000);
-    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, {
-      paymentStatus: 'pending_verification',
-    })).status, 200);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, await paymentClaim(booking.id))).status, 200);
     const verified = await send(`/bookings/${booking.id}`, 'PATCH', owner.token, {
       paymentStatus: 'paid',
     });
@@ -520,9 +556,7 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     try {
       const booking = await createBooking('20:00', '21:00', 120000);
       const event = ownerProbe.waitFor('notification.created', 750);
-      assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, {
-        paymentStatus: 'pending_verification',
-      })).status, 200);
+      assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, await paymentClaim(booking.id))).status, 200);
       const envelope = await event;
       assert.ok(envelope, 'No notification.created event reached the owner session.');
       assert.equal((envelope.data as { type: string }).type, 'payment_reported');
@@ -545,9 +579,9 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
 
   test('NOTI-10 | a missed notification appears once after reconnect and refresh', async () => {
     const booking = await createBooking('21:00', '22:00', 120000);
-    const payment = { paymentStatus: 'pending_verification' };
+    const payment = await paymentClaim(booking.id);
     assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, payment)).status, 200);
-    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, payment)).status, 409);
+    assert.equal((await send(`/bookings/${booking.id}`, 'PATCH', player.token, payment)).status, 200);
     const recovered = await notifications(owner.token);
     assert.equal(recovered.filter((item) => item.bookingId === booking.id).length, 1,
       `Expected exactly one persisted booking notification for #${booking.id}.`);

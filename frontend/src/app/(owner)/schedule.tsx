@@ -1,6 +1,7 @@
+import { useNavigation, useRouter } from "expo-router";
+import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import { BookingDetailSheet } from "@/components/schedule/BookingDetailSheet";
 import { CourtScheduleGrid } from "@/components/schedule/CourtScheduleGrid";
 import { DateSelector } from "@/components/schedule/DateSelector";
 import { OwnerPage, OwnerText } from "@/components/ui/owner-ui";
@@ -8,7 +9,12 @@ import { useScheduleViewModel } from "@/features/schedule/hooks/useScheduleViewM
 import { colors } from "@/shared/theme";
 
 export default function SchedulePage() {
+  const router = useRouter();
+  const navigation = useNavigation();
   const viewModel = useScheduleViewModel();
+  const { requestReload } = viewModel;
+
+  useEffect(() => navigation.addListener("focus", requestReload), [navigation, requestReload]);
 
   return (
     <OwnerPage scroll={false}>
@@ -56,15 +62,13 @@ export default function SchedulePage() {
         ) : (
           <CourtScheduleGrid
             courts={viewModel.courts}
-            onOpenBooking={viewModel.openBookingDetail}
+            onOpenBooking={(id) => router.push({
+              pathname: "/(owner)/booking-detail",
+              params: { bookingId: String(id) },
+            })}
           />
         )}
       </View>
-      <BookingDetailSheet
-        detail={viewModel.bookingDetail}
-        visible={viewModel.isBookingDetailVisible}
-        onClose={viewModel.closeBookingDetail}
-      />
     </OwnerPage>
   );
 }

@@ -1,9 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter, type NativeStackNavigationProp } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PaymentProofUpload } from '@/components/booking/PaymentProofUpload';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
 import { bookingRepository } from '@/data/repositories/bookingRepository';
@@ -22,19 +23,27 @@ function errorMessage(error: unknown, fallback: string) {
 
 export default function BookingConfirmPage() {
   const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<{ confirm: { bookingId?: string } }>>();
   const params = useLocalSearchParams<{ bookingId?: string }>();
   const bookingId = Number(params.bookingId);
   const validBookingId = Number.isInteger(bookingId) && bookingId > 0;
 
   const [booking, setBooking] = useState<ApiBooking | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [proofId, setProofId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const skipAutoCancelRef = useRef(false);
   const bookingRef = useRef<ApiBooking | null>(null);
+
+  useEffect(() => navigation.addListener('sheetDetentChange', ({ data }) => {
+    setSheetExpanded(data.stable && data.index === 1);
+  }), [navigation]);
 
   useEffect(() => {
     bookingRef.current = booking;
@@ -48,7 +57,13 @@ export default function BookingConfirmPage() {
         setLoading(true);
         setError('');
         const data = await bookingRepository.get(bookingId);
-        if (!cancelled) setBooking(data);
+        if (cancelled) return;
+        if (data.paymentStatus === 'pending_verification' || data.paymentStatus === 'paid') {
+          skipAutoCancelRef.current = true;
+          router.replace({ pathname: '/(guest)/booking/success', params: { bookingId: String(bookingId) } });
+          return;
+        }
+        setBooking(data);
       } catch (loadError) {
         if (loadError instanceof ApiError && loadError.status === 401) {
           skipAutoCancelRef.current = true;
@@ -127,11 +142,11 @@ export default function BookingConfirmPage() {
     : [];
 
   const onSubmit = async () => {
-    if (!validBookingId || submitting) return;
+    if (!canCancelHold || !proofId || uploading || submitting || cancelling) return;
     setSubmitting(true);
     setSubmitError('');
     try {
-      const updated = await bookingRepository.confirmPayment(bookingId);
+      const updated = await bookingRepository.confirmPayment(bookingId, proofId);
       setBooking(updated);
       skipAutoCancelRef.current = true;
       router.replace({
@@ -146,6 +161,15 @@ export default function BookingConfirmPage() {
           params: { redirect: `/(guest)/booking/confirm?bookingId=${bookingId}` },
         });
         return;
+      }
+      const current = await bookingRepository.get(bookingId).catch(() => null);
+      if (current) {
+        setBooking(current);
+        if (current.paymentStatus === 'pending_verification' || current.paymentStatus === 'paid') {
+          skipAutoCancelRef.current = true;
+          router.replace({ pathname: '/(guest)/booking/success', params: { bookingId: String(bookingId) } });
+          return;
+        }
       }
       setSubmitError(
         errorMessage(submitErr, 'Không thể gửi xác nhận. Vui lòng thử lại.'),
@@ -202,15 +226,17 @@ export default function BookingConfirmPage() {
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-guest-background">
       <ScrollView
+        nestedScrollEnabled
+        scrollEnabled={sheetExpanded || (Platform.OS !== 'ios' && Platform.OS !== 'android')}
+        style={{ flex: 1, minHeight: 0 }}
         contentContainerClassName="gap-5 px-5 pb-8 pt-5"
-        showsVerticalScrollIndicator={false}
       >
         <View>
           <OwnerText className="font-familjen-bold text-headline text-guest-on-surface text-center">
-            Thanh toán 
+            Thanh toán
           </OwnerText>
           <OwnerText className="mt-1 text-body text-guest-on-surface-variant">
-            Chuyển khoản đúng nội dung và số tiền bên dưới, sau đó báo cho chúng tôi.
+            Chuyển khoản đúng nội dung và số tiền bên dưới, sau đó tải ảnh biên lai.
           </OwnerText>
         </View>
 
@@ -269,70 +295,77 @@ export default function BookingConfirmPage() {
               </View>
             </View>
 
-            <View className="flex-row items-center justify-between rounded-xl border border-guest-outline bg-guest-surface px-3 py-2">
-              <OwnerText className="text-caption text-guest-on-surface-variant">
-                {holdExpired ? 'Đã hết hạn giữ chỗ' : 'Thời gian giữ chỗ'}
-              </OwnerText>
-              <OwnerText
-                className={`font-familjen-semibold text-body-sm ${
-                  holdExpired ? 'text-error' : 'text-primary'
-                }`}
-              >
-                {holdExpired ? '00:00' : formatCountdown(remainingMs)}
-              </OwnerText>
-            </View>
-
-            {holdExpired ? (
-              <>
-                <OwnerText className="text-center text-body text-error">
-                  Hạn giữ chỗ đã qua. Vui lòng chọn giờ khác để đặt lại.
-                </OwnerText>
-                <OwnerButton
-                  title="Chọn giờ lại"
-                  outline
-                  onPress={() => {
-                    skipAutoCancelRef.current = true;
-                    router.replace({
-                      pathname: '/(guest)/booking',
-                      params: { venueId: String(booking.court?.venueId ?? '') },
-                    })
-                  }}
+            <View className="gap-3">
+              {canCancelHold ? (
+                <PaymentProofUpload
+                  key={bookingId}
+                  bookingId={bookingId}
+                  disabled={submitting || cancelling}
+                  proofId={proofId}
+                  onProofChange={setProofId}
+                  onBusyChange={setUploading}
                 />
-              </>
-            ) : (
-              <>
-                {submitError ? (
-                  <OwnerText className="text-center text-body text-error">{submitError}</OwnerText>
-                ) : null}
-                {canCancelHold ? (
-                  <View className="flex-row items-center gap-2">
-                    <View style={{ flex: 3 }}>
-                      <OwnerButton
-                        title={cancelling ? 'Đang hủy' : 'Hủy'}
-                        outline
-                        className="w-full px-2"
-                        disabled={submitting || cancelling}
-                        onPress={confirmCancelHold}
-                      />
-                    </View>
-                    <View style={{ flex: 7 }}>
-                      <OwnerButton
-                        title={submitting ? 'Đang gửi...' : 'Tôi đã chuyển khoản'}
-                        className="w-full px-2"
-                        disabled={submitting || cancelling}
-                        onPress={() => void onSubmit()}
-                      />
-                    </View>
-                  </View>
-                ) : (
+              ) : null}
+
+              <View className="flex-row items-center justify-between rounded-xl border border-guest-outline bg-guest-surface px-3 py-2">
+                <OwnerText className="text-caption text-guest-on-surface-variant">
+                  {holdExpired ? 'Đã hết hạn giữ chỗ' : 'Thời gian giữ chỗ'}
+                </OwnerText>
+                <OwnerText
+                  className={`font-familjen-semibold text-body-sm ${
+                    holdExpired ? 'text-error' : 'text-primary'
+                  }`}
+                >
+                  {holdExpired ? '00:00' : formatCountdown(remainingMs)}
+                </OwnerText>
+              </View>
+
+              {holdExpired ? (
+                <>
+                  <OwnerText className="text-center text-body text-error">
+                    Hạn giữ chỗ đã qua. Vui lòng chọn giờ khác để đặt lại.
+                  </OwnerText>
                   <OwnerButton
-                    title={submitting ? 'Đang gửi xác nhận...' : 'Tôi đã chuyển khoản'}
-                    disabled={submitting || cancelling}
-                    onPress={() => void onSubmit()}
+                    title="Chọn giờ lại"
+                    outline
+                    onPress={() => {
+                      skipAutoCancelRef.current = true;
+                      router.replace({
+                        pathname: '/(guest)/booking',
+                        params: { venueId: String(booking.court?.venueId ?? '') },
+                      })
+                    }}
                   />
-                )}
-              </>
-            )}
+                </>
+              ) : (
+                <>
+                  {submitError ? (
+                    <OwnerText className="text-center text-body text-error">{submitError}</OwnerText>
+                  ) : null}
+                  {canCancelHold ? (
+                    <View className="flex-row items-center gap-2">
+                      <View style={{ flex: 3 }}>
+                        <OwnerButton
+                          title={cancelling ? 'Đang hủy' : 'Hủy'}
+                          outline
+                          className="w-full px-2"
+                          disabled={submitting || cancelling}
+                          onPress={confirmCancelHold}
+                        />
+                      </View>
+                      <View style={{ flex: 7 }}>
+                        <OwnerButton
+                          title={submitting ? 'Đang gửi...' : 'Tôi đã chuyển khoản'}
+                          className="w-full px-2"
+                          disabled={!proofId || uploading || submitting || cancelling}
+                          onPress={() => void onSubmit()}
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </View>
           </>
         ) : null}
       </ScrollView>

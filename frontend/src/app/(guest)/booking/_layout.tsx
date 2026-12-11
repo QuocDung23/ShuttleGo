@@ -10,12 +10,12 @@ export default function BookingLayout() {
           presentation: "formSheet",
           sheetAllowedDetents: [0.72, 1],
           sheetInitialDetentIndex: 0,
+          sheetExpandsWhenScrolledToEdge: false,
           sheetGrabberVisible: true,
           sheetCornerRadius: 24,
           gestureEnabled: true,
         }}
       />
-      <Stack.Screen name="payment" />
       <Stack.Screen name="success" />
     </Stack>
   );

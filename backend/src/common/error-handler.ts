@@ -53,6 +53,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     }
   }
 
+  if (err?.type === 'entity.too.large' || err?.type === 'encoding.unsupported') {
+    res.status(err.status).json({ message: err.type === 'entity.too.large' ? 'Tệp tải lên quá lớn.' : 'Mã hóa yêu cầu không được hỗ trợ.' });
+    return;
+  }
+
   // Malformed JSON body
   if (err instanceof SyntaxError && 'body' in err) {
     res.status(400).json({ message: 'Invalid JSON body' });

@@ -1,4 +1,4 @@
-import { apiRequest } from '@/data/api/client';
+import { apiRequest, getAuthToken, getBaseUrl } from '@/data/api/client';
 import type {
   ApiBooking,
   BookingHold,
@@ -94,10 +94,21 @@ export const bookingRepository = {
     return apiRequest<ApiBooking>(`/bookings/${id}`);
   },
 
-  confirmPayment(id: number) {
+  uploadPaymentProof(id: number, body: FormData) {
+    return apiRequest<{ proofId: string }>(`/bookings/${id}/payment-proof`, { method: 'POST', body });
+  },
+
+  paymentProofSource(id: number) {
+    return {
+      uri: `${getBaseUrl()}/bookings/${id}/payment-proof`,
+      headers: { Authorization: `Bearer ${getAuthToken() ?? ''}` },
+    };
+  },
+
+  confirmPayment(id: number, proofId: string) {
     return apiRequest<ApiBooking>(`/bookings/${id}`, {
       method: 'PATCH',
-      body: { paymentStatus: 'pending_verification' },
+      body: { paymentStatus: 'pending_verification', proofId },
     });
   },
 
@@ -121,10 +132,10 @@ export const bookingRepository = {
     return [first, ...rest].flatMap((page) => page.data);
   },
 
-  updateStatus(id: number, status: ApiBooking['status']) {
+  updateStatus(id: number, status: ApiBooking['status'], markPaid = false) {
     return apiRequest<ApiBooking>(`/bookings/${id}`, {
       method: 'PATCH',
-      body: { status },
+      body: markPaid ? { status, paymentStatus: 'paid' } : { status },
     });
   },
 };

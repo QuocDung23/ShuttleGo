@@ -64,6 +64,7 @@ export function toPendingBooking(booking: ApiBooking): PendingBooking {
     customerPhone: booking.contactPhone,
     code: booking.code,
     bookingStatus: booking.status,
+    paymentStatus: booking.paymentStatus,
   };
 }
 

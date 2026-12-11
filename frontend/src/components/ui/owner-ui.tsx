@@ -91,7 +91,7 @@ export function OwnerCard({ children, className = '' }: PropsWithChildren<{ clas
   return <View className={`gap-3 rounded-3xl border border-divider bg-surface p-4 ${className}`}>{children}</View>;
 }
 
-export function OwnerButton({ title, onPress, outline = false, disabled = false, className = '', testID }: { title: string; onPress?: () => void; outline?: boolean; disabled?: boolean; className?: string; testID?: string }) {
+export function OwnerButton({ title, onPress, outline = false, disabled = false, className = '', testID, leading }: { title: string; onPress?: () => void; outline?: boolean; disabled?: boolean; className?: string; testID?: string; leading?: ReactNode }) {
   return (
     <Pressable
       testID={testID}
@@ -99,7 +99,8 @@ export function OwnerButton({ title, onPress, outline = false, disabled = false,
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-12 items-center justify-center rounded-full px-5 ${disabled ? 'bg-slot-booked-background' : outline ? 'border-2 border-outline bg-surface' : 'bg-primary'} ${className}`}>
+      className={`min-h-12 items-center justify-center rounded-full px-5 ${leading ? 'flex-row gap-2' : ''} ${disabled ? 'bg-slot-booked-background' : outline ? 'border-2 border-outline bg-surface' : 'bg-primary'} ${className}`}>
+      {leading}
       <OwnerText tone={disabled ? 'muted' : outline ? 'primary' : 'onPrimary'} className="font-familjen-semibold">{title}</OwnerText>
     </Pressable>
   );

@@ -107,6 +107,14 @@ export class Booking {
   @Column({ type: 'text', nullable: true })
   proofImageUrl: string | null;
 
+  @Column({ type: 'uuid', nullable: true, select: false })
+  paymentProofId: string | null;
+
+  @Column({ type: 'bytea', nullable: true, select: false })
+  paymentProofImage: Buffer | null;
+
+  hasPaymentProof?: boolean;
+
   @Column({ type: 'timestamptz', nullable: true })
   paidAt: Date | null;
 

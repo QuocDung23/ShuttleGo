@@ -13,7 +13,7 @@ export function CourtScheduleGrid({
 }) {
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-2 pb-3">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView horizontal testID="owner-schedule-grid" showsHorizontalScrollIndicator={false}>
         <View>
           {courts.map((court) => (
             <View

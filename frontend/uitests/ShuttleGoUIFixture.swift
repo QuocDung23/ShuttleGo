@@ -223,8 +223,25 @@ class ShuttleGoUIFixture: XCTestCase {
         ])
         XCTAssertEqual(created.status, 201, "Could not create realtime fixture booking: \(created.json)")
         let id = try XCTUnwrap(created.json["id"] as? Int)
+        let base = try fixture("API_BASE_URL").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var upload = URLRequest(url: try XCTUnwrap(URL(string: "\(base)/bookings/\(id)/payment-proof")))
+        let boundary = UUID().uuidString
+        upload.httpMethod = "POST"
+        upload.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        upload.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var multipart = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"image\"; filename=\"receipt.png\"\r\nContent-Type: image/png\r\n\r\n".utf8)
+        multipart.append(try XCTUnwrap(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+        )))
+        multipart.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        upload.httpBody = multipart
+        let (receipt, response) = try await URLSession.shared.data(for: upload)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 201)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: receipt) as? [String: Any])
+        let proofId = try XCTUnwrap(json["proofId"] as? String)
         let claim = try await apiRequest("/bookings/\(id)", method: "PATCH", token: token, body: [
             "paymentStatus": "pending_verification",
+            "proofId": proofId,
         ])
         XCTAssertEqual(claim.status, 200, "Could not report test transfer: \(claim.json)")
         return id

@@ -49,7 +49,22 @@ export default function OwnerLayout() {
   }
 
   if (state === 'approved' || (state === 'rejected' && pathname === '/venue-info')) {
-    return <Stack screenOptions={{ headerShown: false }} />;
+    return (
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="booking-detail"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.72, 1],
+            sheetInitialDetentIndex: 0,
+            sheetExpandsWhenScrolledToEdge: false,
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 24,
+            gestureEnabled: true,
+          }}
+        />
+      </Stack>
+    );
   }
 
   if (state === 'none') {
