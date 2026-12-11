@@ -3,6 +3,11 @@ export type PendingBooking = {
   customerName: string;
   time: string;
   details: string;
+  /** Present when built from an API booking; used to open a chat with the player. */
+  playerId?: number | null;
+  customerPhone?: string;
+  code?: string;
+  bookingStatus?: BookingStatus;
 };
 
 export type BookingHistoryItem = PendingBooking & {

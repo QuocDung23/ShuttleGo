@@ -62,3 +62,9 @@ export enum ReportStatus {
   RESOLVED = 'resolved',
   REJECTED = 'rejected',
 }
+
+/** Which side of a chat thread sent a message. */
+export enum ChatSender {
+  PLAYER = 'player',
+  OWNER = 'owner',
+}

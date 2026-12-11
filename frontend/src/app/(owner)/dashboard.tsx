@@ -5,14 +5,18 @@ import { HomeHeader } from '@/components/home/HomeHeader';
 import { OverviewStats } from '@/components/home/OverviewStats';
 import { PendingBookingCard } from '@/components/home/PendingBookingCard';
 import { OwnerPage, OwnerText } from '@/components/ui/owner-ui';
+import { useOpenChat } from '@/features/chat/useOpenChat';
 import { useHomeViewModel } from '@/features/home/hooks/useHomeViewModel';
 import { useNotificationsFeed } from '@/features/notifications/hooks/useNotificationsFeed';
+import { useOwnerVenueAccess } from '@/features/venue/useOwnerVenueAccess';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { unreadCount } = useNotificationsFeed();
   const { venueName, occupancyLabel, pendingBookings, resolveBooking, loading, error } =
     useHomeViewModel();
+  const { primaryVenue } = useOwnerVenueAccess();
+  const openChat = useOpenChat();
 
   return (
     <OwnerPage>
@@ -42,6 +46,16 @@ export default function DashboardPage() {
               booking={booking}
               onApprove={() => void resolveBooking(booking.id, 'confirmed')}
               onReject={() => void resolveBooking(booking.id, 'cancelled')}
+              onChat={
+                primaryVenue
+                  ? () =>
+                      openChat({
+                        venueId: primaryVenue.id,
+                        playerId: booking.playerId ?? null,
+                        bookingId: booking.code && Number(booking.id) > 0 ? Number(booking.id) : null,
+                      })
+                  : undefined
+              }
             />
           ))}
         </>

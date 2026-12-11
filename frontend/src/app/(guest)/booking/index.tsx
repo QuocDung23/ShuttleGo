@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScheduleLegend } from "@/components/schedule/ScheduleLegend";
@@ -9,6 +10,7 @@ import { ApiError } from "@/data/api/client";
 import { bookingRepository } from "@/data/repositories/bookingRepository";
 import { venueRepository } from "@/data/repositories/venueRepository";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useOpenChat } from "@/features/chat/useOpenChat";
 import {
   buildHourSlots,
   calculateBookingTotal,
@@ -22,6 +24,7 @@ import { useScheduleSubscription } from "@/features/realtime/RealtimeProvider";
 import type { BookingHold, VenueAvailability } from "@/models/booking";
 import type { Venue } from "@/models/venue";
 import { formatBookingDate, formatMoney, toDateKey } from "@/shared/format";
+import { colors } from "@/shared/theme";
 
 const DAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -80,6 +83,7 @@ export default function BookingDetailsPage() {
   const router = useRouter();
   const params = useLocalSearchParams<{ venueId?: string }>();
   const { user, status } = useAuth();
+  const openChat = useOpenChat();
 
   const venueId = Number(params.venueId);
   const validVenueId = Number.isInteger(venueId) && venueId > 0;
@@ -606,6 +610,40 @@ export default function BookingDetailsPage() {
         <OwnerText className="ml-1 flex-1 font-familjen-bold text-title text-guest-on-surface">
           {venue?.name ?? "Đặt sân"}
         </OwnerText>
+        {venue && user?.role !== "owner" ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Nhắn chủ sân"
+            onPress={() => {
+              if (status !== "signedIn" || !user) {
+                router.push("/login");
+                return;
+              }
+              openChat({ venueId: venue.id });
+            }}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-surface-container"
+          >
+            <SymbolView
+              name={{ ios: "message", android: "chat_bubble_outline", web: "chat_bubble_outline" }}
+              size={24}
+              tintColor={colors.onSurface}
+            />
+          </Pressable>
+        ) : null}
+        {venue?.phone ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Gọi chủ sân"
+            onPress={() => void Linking.openURL(`tel:${venue.phone!.replace(/\s+/g, "")}`)}
+            className="h-12 w-12 items-center justify-center rounded-full active:bg-surface-container"
+          >
+            <SymbolView
+              name={{ ios: "phone", android: "call", web: "call" }}
+              size={24}
+              tintColor={colors.onSurface}
+            />
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
