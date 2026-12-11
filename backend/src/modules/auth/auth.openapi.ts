@@ -44,5 +44,18 @@ export const authPaths: OpenApiPaths = {
         404: commonErrors[404],
       },
     },
+    patch: {
+      tags: ['Auth'],
+      summary: 'Update the current user profile',
+      security: bearerSecurity,
+      requestBody: jsonBody(schemaRef('UpdateMyProfileInput')),
+      responses: {
+        200: jsonResponse('Updated current user', schemaRef('User')),
+        400: commonErrors[400],
+        401: commonErrors[401],
+        404: commonErrors[404],
+        409: commonErrors[409],
+      },
+    },
   },
 };

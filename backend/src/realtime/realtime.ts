@@ -17,6 +17,7 @@ export type RealtimeEventData = {
     title: string;
     body: string;
     bookingId: number | null;
+    chatThreadId: number | null;
     isRead: boolean;
     createdAt: string;
   };

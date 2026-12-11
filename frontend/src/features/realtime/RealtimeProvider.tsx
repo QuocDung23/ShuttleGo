@@ -14,6 +14,7 @@ type EventData = {
     title: string;
     body: string;
     bookingId: number | null;
+    chatThreadId: number | null;
     isRead: boolean;
     createdAt: string;
   };
@@ -178,7 +179,11 @@ export function RealtimeProvider({ children }: PropsWithChildren) {
         const permission = await notifications.getPermissionsAsync();
         if (!permission.granted || disposed || AppState.currentState !== 'active') return;
         await notifications.scheduleNotificationAsync({
-          content: { title: data.title, body: data.body },
+          content: {
+            title: data.title,
+            body: data.body,
+            data: { notificationId: data.id, chatThreadId: data.chatThreadId },
+          },
           trigger: null,
         });
       }).catch((error: unknown) => console.warn('Could not show notification banner', error));

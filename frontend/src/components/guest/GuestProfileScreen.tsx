@@ -39,13 +39,19 @@ export function GuestProfileScreen() {
           </View>
           <View className="mt-2 w-full gap-3">
             {isSignedIn ? (
-              <OwnerButton
-                title="Đăng xuất"
-                outline
-                onPress={() => {
-                  void logout().then(() => router.replace("/login"));
-                }}
-              />
+              <>
+                <OwnerButton
+                  title="Chỉnh sửa hồ sơ"
+                  onPress={() => router.push('/profile/edit')}
+                />
+                <OwnerButton
+                  title="Đăng xuất"
+                  outline
+                  onPress={() => {
+                    void logout().then(() => router.replace("/login"));
+                  }}
+                />
+              </>
             ) : (
               <>
                 <OwnerButton title="Đăng nhập" onPress={() => router.push("/login")} />

@@ -65,7 +65,15 @@ export function GuestNotificationsScreen() {
               key={notification.id}
               notification={notification}
               unread={unreadIds.has(notification.id)}
-              onPress={() => markRead(notification.id)}
+              onPress={() => {
+                markRead(notification.id);
+                if (notification.chatThreadId) {
+                  router.push({
+                    pathname: '/messages/[threadId]',
+                    params: { threadId: notification.chatThreadId },
+                  });
+                }
+              }}
             />
           ))
         )}

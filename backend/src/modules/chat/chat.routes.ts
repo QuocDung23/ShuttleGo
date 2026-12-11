@@ -17,6 +17,7 @@ chatRouter.get('/unread-count', controller.unread);
 /** Body: { venueId, playerId?, bookingId? } — finds or creates the thread. */
 chatRouter.post('/threads', controller.open);
 chatRouter.get('/threads/:id', controller.show);
+chatRouter.patch('/threads/:id/settings', controller.updateSettings);
 /** Query: before / after (message id cursors), limit. */
 chatRouter.get('/threads/:id/messages', controller.messages);
 chatRouter.post('/threads/:id/messages', controller.send);

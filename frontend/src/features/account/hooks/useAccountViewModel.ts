@@ -4,6 +4,11 @@ import { useAuth } from '@/features/auth/AuthContext';
 
 const menu = [
   {
+    icon: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },
+    title: 'Hồ sơ cá nhân',
+    path: '/profile/edit',
+  },
+  {
     icon: { ios: 'building.2', android: 'sports_tennis', web: 'sports_tennis' },
     title: 'Thông tin sân',
     path: '/(owner)/venue-info',

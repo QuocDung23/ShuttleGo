@@ -138,6 +138,14 @@ export const openApiSchemas = {
     required: ['phone', 'password'],
     properties: { phone: loginPhone, password: loginPassword },
   },
+  UpdateMyProfileInput: {
+    type: 'object',
+    minProperties: 1,
+    properties: {
+      fullName: userWritable.fullName,
+      phone,
+    },
+  },
   AuthResponse: {
     type: 'object',
     required: ['token', 'user'],
@@ -497,6 +505,7 @@ export const openApiSchemas = {
       title: { type: 'string' },
       body: { type: 'string' },
       bookingId: nullableId,
+      chatThreadId: nullableId,
       isRead: { type: 'boolean' },
       createdAt: { type: 'string', format: 'date-time' },
     },
@@ -510,6 +519,7 @@ export const openApiSchemas = {
       title: { type: 'string', minLength: 1, maxLength: 200 },
       body: { type: 'string', minLength: 1 },
       bookingId: nullableId,
+      chatThreadId: nullableId,
       isRead: { type: 'boolean' },
     },
   },
@@ -520,6 +530,7 @@ export const openApiSchemas = {
       title: { type: 'string', minLength: 1, maxLength: 200 },
       body: { type: 'string', minLength: 1 },
       bookingId: nullableId,
+      chatThreadId: nullableId,
       isRead: { type: 'boolean' },
     },
   },
@@ -537,7 +548,7 @@ export const openApiSchemas = {
   },
   ChatThread: {
     type: 'object',
-    required: ['id', 'venueId', 'venueName', 'playerId', 'playerName', 'unreadCount', 'updatedAt', 'createdAt'],
+    required: ['id', 'venueId', 'venueName', 'playerId', 'playerName', 'unreadCount', 'muted', 'updatedAt', 'createdAt'],
     properties: {
       id: { type: 'string', example: '7' },
       venueId: { type: 'integer' },
@@ -561,6 +572,7 @@ export const openApiSchemas = {
       },
       lastMessage: { allOf: [{ $ref: '#/components/schemas/ChatMessage' }], nullable: true },
       unreadCount: { type: 'integer', description: 'Unread messages from the other side (0 for admins)' },
+      muted: { type: 'boolean', description: 'Whether the caller muted chat notifications' },
       updatedAt: { type: 'string', format: 'date-time', description: 'Time of the last message' },
       createdAt: { type: 'string', format: 'date-time' },
     },
@@ -578,6 +590,11 @@ export const openApiSchemas = {
     type: 'object',
     required: ['text'],
     properties: { text: { type: 'string', minLength: 1, maxLength: 2000 } },
+  },
+  ChatThreadSettingsInput: {
+    type: 'object',
+    required: ['muted', 'hidden'],
+    properties: { muted: { type: 'boolean' }, hidden: { type: 'boolean' } },
   },
   ReadAllNotificationsInput: {
     type: 'object',

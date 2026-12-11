@@ -5,6 +5,7 @@ import {
   queryMessagesSchema,
   queryThreadsSchema,
   sendMessageSchema,
+  updateThreadSettingsSchema,
 } from '@/modules/chat/chat.schema.js';
 import * as service from '@/modules/chat/chat.service.js';
 import { renderCreated, renderOk } from '@/views/json.view.js';
@@ -37,4 +38,15 @@ export async function send(req: Request, res: Response) {
 
 export async function read(req: Request, res: Response) {
   renderOk(res, await service.markRead(parseId(req.params.id), req.user!));
+}
+
+export async function updateSettings(req: Request, res: Response) {
+  renderOk(
+    res,
+    await service.updateThreadSettings(
+      parseId(req.params.id),
+      updateThreadSettingsSchema.parse(req.body),
+      req.user!,
+    ),
+  );
 }

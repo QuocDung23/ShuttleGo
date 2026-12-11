@@ -39,6 +39,11 @@ export type LoginInput = {
   password: string;
 };
 
+export type UpdateMyProfileInput = {
+  fullName?: string;
+  phone?: string;
+};
+
 export function normalizePhone(value: string) {
   return value.replace(/[\s().-]/g, '');
 }

@@ -8,6 +8,7 @@ export const createNotificationSchema = z.object({
   title: z.string().trim().min(1).max(200),
   body: z.string().min(1),
   bookingId: idParam.nullable().optional(),
+  chatThreadId: idParam.nullable().optional(),
   isRead: z.boolean().optional(),
 });
 

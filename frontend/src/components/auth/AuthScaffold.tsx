@@ -19,7 +19,9 @@ export function AuthScaffold({
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={
+          Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined
+        }
       >
         <ScrollView
           keyboardShouldPersistTaps="handled"

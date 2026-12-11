@@ -210,6 +210,17 @@ export const chatStore = {
     return thread;
   },
 
+  async updateSettings(threadId: string, settings: { muted: boolean; hidden: boolean }) {
+    const result = await chatRepository.updateSettings(threadId, settings);
+    setState((s) => {
+      const threads = { ...s.threads };
+      if (result.hidden) delete threads[threadId];
+      else if (threads[threadId]) threads[threadId] = { ...threads[threadId], muted: result.muted };
+      return { ...s, threads };
+    });
+    return result;
+  },
+
   /** Latest page of messages; merges into what is already loaded. */
   async loadLatest(threadId: string) {
     const entry = state.messages[threadId];

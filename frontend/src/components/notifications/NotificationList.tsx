@@ -6,11 +6,11 @@ import type { AppNotification } from "@/models/notification";
 export function NotificationList({
   notifications,
   unreadIds,
-  onMarkRead,
+  onPress,
 }: {
   notifications: AppNotification[];
   unreadIds: Set<string>;
-  onMarkRead: (id: string) => void;
+  onPress: (notification: AppNotification) => void;
 }) {
   return (
     <ScrollView>
@@ -19,7 +19,7 @@ export function NotificationList({
         return (
           <Pressable
             key={notification.id}
-            onPress={() => onMarkRead(notification.id)}
+            onPress={() => onPress(notification)}
             className={`min-h-[107px] flex-row gap-3 border-b border-divider p-4 ${unread ? "bg-surface" : "bg-background"}`}
           >
             <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-container">

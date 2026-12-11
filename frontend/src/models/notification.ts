@@ -4,6 +4,7 @@ export type AppNotification = {
   description: string;
   ago: string;
   isCancellation?: boolean;
+  chatThreadId?: string;
 };
 
 /** Raw notification shape returned by GET /notifications. */
@@ -14,6 +15,7 @@ export type ApiNotification = {
   title: string;
   body: string;
   bookingId: number | null;
+  chatThreadId: number | null;
   isRead: boolean;
   createdAt: string;
 };

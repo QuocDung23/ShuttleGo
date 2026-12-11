@@ -36,6 +36,7 @@ export type ChatThreadDto = {
   lastMessage: ChatMessageDto | null;
   /** Messages from the other side the viewer has not read (0 for admins). */
   unreadCount: number;
+  muted: boolean;
   /** Time of the last message, or of creation for a thread without messages. */
   updatedAt: string;
   createdAt: string;
@@ -71,7 +72,7 @@ export function bookingLabel(booking: {
 /** Expects `venue`, `player` and `booking.court` to be loaded. */
 export function toThreadDto(
   thread: ChatThread,
-  extras: { lastMessage?: ChatMessage | null; unreadCount?: number } = {},
+  extras: { lastMessage?: ChatMessage | null; unreadCount?: number; muted?: boolean } = {},
 ): ChatThreadDto {
   const { venue, player, booking } = thread;
   return {
@@ -89,6 +90,7 @@ export function toThreadDto(
       : null,
     lastMessage: extras.lastMessage ? toMessageDto(extras.lastMessage) : null,
     unreadCount: extras.unreadCount ?? 0,
+    muted: extras.muted ?? false,
     updatedAt: iso(thread.lastMessageAt ?? thread.createdAt),
     createdAt: iso(thread.createdAt),
   };

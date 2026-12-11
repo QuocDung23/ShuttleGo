@@ -30,7 +30,13 @@ export const sendMessageSchema = z.object({
   text: z.string().trim().min(1, 'Message is empty').max(CHAT_MESSAGE_MAX_LENGTH),
 });
 
+export const updateThreadSettingsSchema = z.object({
+  muted: z.boolean(),
+  hidden: z.boolean(),
+});
+
 export type OpenThreadInput = z.infer<typeof openThreadSchema>;
 export type QueryThreadsInput = z.infer<typeof queryThreadsSchema>;
 export type QueryMessagesInput = z.infer<typeof queryMessagesSchema>;
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
+export type UpdateThreadSettingsInput = z.infer<typeof updateThreadSettingsSchema>;

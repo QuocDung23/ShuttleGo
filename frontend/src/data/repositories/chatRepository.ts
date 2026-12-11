@@ -45,4 +45,11 @@ export const chatRepository = {
       { method: 'POST' },
     );
   },
+
+  updateSettings(threadId: string, settings: { muted: boolean; hidden: boolean }) {
+    return apiRequest<{ muted: boolean; hidden: boolean }>(
+      `/chat/threads/${encodeURIComponent(threadId)}/settings`,
+      { method: 'PATCH', body: settings },
+    );
+  },
 };
