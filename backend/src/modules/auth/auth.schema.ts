@@ -17,5 +17,15 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(72),
 });
 
+export const updateMyProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(100).optional(),
+    phone: phoneString.optional(),
+  })
+  .refine((input) => input.fullName !== undefined || input.phone !== undefined, {
+    message: 'At least one profile field is required',
+  });
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateMyProfileInput = z.infer<typeof updateMyProfileSchema>;

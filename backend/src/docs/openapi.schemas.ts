@@ -138,6 +138,14 @@ export const openApiSchemas = {
     required: ['phone', 'password'],
     properties: { phone: loginPhone, password: loginPassword },
   },
+  UpdateMyProfileInput: {
+    type: 'object',
+    minProperties: 1,
+    properties: {
+      fullName: userWritable.fullName,
+      phone,
+    },
+  },
   AuthResponse: {
     type: 'object',
     required: ['token', 'user'],

@@ -10,3 +10,4 @@ authRouter.post('/login', controller.login);
 
 /** Current authenticated user. */
 authRouter.get('/me', authenticate, controller.me);
+authRouter.patch('/me', authenticate, controller.updateMe);

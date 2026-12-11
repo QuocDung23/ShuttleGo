@@ -6,7 +6,7 @@ import { conflict, forbidden, unauthorized } from '@/common/http-error.js';
 import { AppDataSource } from '@/database/data-source.js';
 import { User } from '@/modules/users/user.entity.js';
 import { findOne } from '@/modules/users/users.service.js';
-import type { LoginInput, RegisterInput } from '@/modules/auth/auth.schema.js';
+import type { LoginInput, RegisterInput, UpdateMyProfileInput } from '@/modules/auth/auth.schema.js';
 
 const SALT_ROUNDS = 10;
 const repo = () => AppDataSource.getRepository(User);
@@ -44,4 +44,16 @@ export async function login({ phone, password }: LoginInput) {
   if (user.status !== UserStatus.ACTIVE) throw forbidden('Account is not active');
 
   return issue(await findOne(user.id));
+}
+
+export async function updateMyProfile(id: number, input: UpdateMyProfileInput) {
+  const user = await findOne(id);
+  if (input.phone && input.phone !== user.phone) {
+    const existing = await repo().findOneBy({ phone: input.phone });
+    if (existing && existing.id !== id) throw conflict('Phone number is already registered');
+  }
+
+  repo().merge(user, input);
+  await repo().save(user);
+  return findOne(id);
 }

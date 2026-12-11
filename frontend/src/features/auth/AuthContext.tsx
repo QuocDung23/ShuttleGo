@@ -13,7 +13,7 @@ import { Alert } from 'react-native';
 import { ApiError, setAuthToken, setOnUnauthorized } from '@/data/api/client';
 import { authRepository } from '@/data/repositories/authRepository';
 import { deleteStoredToken, getStoredToken, setStoredToken } from '@/data/storage/tokenStorage';
-import type { LoginInput, RegisterInput, User } from '@/models/auth';
+import type { LoginInput, RegisterInput, UpdateMyProfileInput, User } from '@/models/auth';
 
 export type AuthStatus = 'restoring' | 'signedOut' | 'signedIn';
 
@@ -27,6 +27,7 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   retryRestore: () => Promise<void>;
   refreshMe: () => Promise<User | null>;
+  updateProfile: (input: UpdateMyProfileInput) => Promise<User>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -182,6 +183,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [clearSession, validateUser]);
 
+  const updateProfile = useCallback(
+    async (input: UpdateMyProfileInput) => {
+      const updated = validateUser(await authRepository.updateMe(input));
+      setUser(updated);
+      return updated;
+    },
+    [validateUser],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -193,8 +203,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       logout,
       retryRestore,
       refreshMe,
+      updateProfile,
     }),
-    [login, logout, refreshMe, register, restoreError, retryRestore, status, user],
+    [login, logout, refreshMe, register, restoreError, retryRestore, status, updateProfile, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
