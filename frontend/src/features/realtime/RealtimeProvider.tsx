@@ -1,5 +1,6 @@
+import { isRunningInExpoGo } from 'expo';
 import { useEffect, useRef, type PropsWithChildren } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 
 import { getAuthToken } from '@/data/api/client';
@@ -7,6 +8,15 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { ChatMessageCreatedEvent, ChatThreadReadEvent } from '@/models/chat';
 
 type EventData = {
+  'notification.created': {
+    id: number;
+    type: string;
+    title: string;
+    body: string;
+    bookingId: number | null;
+    isRead: boolean;
+    createdAt: string;
+  };
   'venue.application_submitted': { venueId: number; status: 'pending' };
   'venue.review_changed': { venueId: number; status: 'approved' | 'rejected' | 'suspended' };
   'owner.venue_approved': { venueId: number; status: 'approved' };
@@ -123,11 +133,63 @@ export function RealtimeProvider({ children }: PropsWithChildren) {
       if (error.message === 'unauthorized') void refreshMe().catch(() => undefined);
     };
     current.on('connect_error', handleAuthError);
+    const appState = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && !current.connected) current.connect();
+    });
     return () => {
+      appState.remove();
       current.off('connect_error', handleAuthError);
       disconnect();
     };
   }, [refreshMe, status, userId]);
+
+  useEffect(() => {
+    if (status !== 'signedIn' || !userId || Platform.OS !== 'ios' ||
+        !isRunningInExpoGo()) return;
+
+    const current = getSocket();
+    let disposed = false;
+    const notificationsReady = import('expo-notifications').then(async (notifications) => {
+      if (disposed) return null;
+
+      notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+        }),
+      });
+
+      const permission = await notifications.getPermissionsAsync();
+      if (!disposed && !permission.granted && permission.canAskAgain) {
+        await notifications.requestPermissionsAsync();
+      }
+      return notifications;
+    }).catch((error: unknown) => {
+      console.warn('Could not enable notification banners', error);
+      return null;
+    });
+
+    const showBanner = ({ data }: RealtimeEnvelope<'notification.created'>) => {
+      if (AppState.currentState !== 'active') return;
+      void notificationsReady.then(async (notifications) => {
+        if (!notifications || disposed) return;
+        const permission = await notifications.getPermissionsAsync();
+        if (!permission.granted || disposed || AppState.currentState !== 'active') return;
+        await notifications.scheduleNotificationAsync({
+          content: { title: data.title, body: data.body },
+          trigger: null,
+        });
+      }).catch((error: unknown) => console.warn('Could not show notification banner', error));
+    };
+    current.on('notification.created', showBanner);
+
+    return () => {
+      disposed = true;
+      current.off('notification.created', showBanner);
+    };
+  }, [status, userId]);
 
   return children;
 }

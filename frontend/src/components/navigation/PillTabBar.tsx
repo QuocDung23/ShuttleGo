@@ -11,6 +11,8 @@ export type PillTab = {
   icon: SymbolViewProps['name'];
   activeIcon?: SymbolViewProps['name'];
   badge?: number;
+  /** Stable id for UI tests (XCUITest / Espresso). */
+  testID?: string;
   onPress: () => void;
 };
 
@@ -43,6 +45,7 @@ export function PillTabBar({ tabs, activeKey }: { tabs: PillTab[]; activeKey: st
             return (
               <Pressable
                 key={tab.key}
+                testID={tab.testID}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: true }}
                 onPress={tab.onPress}
@@ -59,6 +62,7 @@ export function PillTabBar({ tabs, activeKey }: { tabs: PillTab[]; activeKey: st
           return (
             <Pressable
               key={tab.key}
+              testID={tab.testID}
               accessibilityRole="tab"
               accessibilityState={{ selected: false }}
               accessibilityLabel={badge ? `${tab.label}, ${badge} mục mới` : tab.label}

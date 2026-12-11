@@ -7,10 +7,12 @@ import { PendingBookingCard } from '@/components/home/PendingBookingCard';
 import { OwnerPage, OwnerText } from '@/components/ui/owner-ui';
 import { useOpenChat } from '@/features/chat/useOpenChat';
 import { useHomeViewModel } from '@/features/home/hooks/useHomeViewModel';
+import { useNotificationsFeed } from '@/features/notifications/hooks/useNotificationsFeed';
 import { useOwnerVenueAccess } from '@/features/venue/useOwnerVenueAccess';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { unreadCount } = useNotificationsFeed();
   const { venueName, occupancyLabel, pendingBookings, resolveBooking, loading, error } =
     useHomeViewModel();
   const { primaryVenue } = useOwnerVenueAccess();
@@ -18,7 +20,11 @@ export default function DashboardPage() {
 
   return (
     <OwnerPage>
-      <HomeHeader venueName={venueName} onOpenNotifications={() => router.push('/(owner)/notifications')} />
+      <HomeHeader
+        venueName={venueName}
+        notificationCount={unreadCount}
+        onOpenNotifications={() => router.push('/(owner)/notifications')}
+      />
       {loading ? (
         <View className="items-center py-8"><ActivityIndicator /></View>
       ) : error ? (

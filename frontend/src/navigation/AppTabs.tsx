@@ -26,6 +26,7 @@ export default function AppTabs() {
         {
           key: '/schedule',
           label: 'Lịch sân',
+          testID: 'owner-schedule-tab',
           icon: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
           onPress: () => router.replace('/schedule'),
         },

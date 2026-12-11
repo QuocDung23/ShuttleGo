@@ -37,6 +37,7 @@ export function GuestTabBar({ active }: { active: GuestTab }) {
         {
           key: "profile",
           label: "Tài khoản",
+          testID: "guest-profile-tab",
           icon: { ios: "person", android: "person_outline", web: "person_outline" },
           activeIcon: { ios: "person.fill", android: "person", web: "person" },
           onPress: () => router.replace("/profile"),
