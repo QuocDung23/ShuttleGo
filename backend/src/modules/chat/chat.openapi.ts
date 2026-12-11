@@ -77,6 +77,27 @@ export const chatPaths: OpenApiPaths = {
       },
     },
   },
+  '/chat/threads/{id}/settings': {
+    patch: {
+      tags: ['Chat'],
+      summary: 'Mute or hide a thread for the caller',
+      description: 'Hiding removes the thread from this participant’s inbox but keeps its messages. A new message makes it visible again.',
+      security: bearerSecurity,
+      parameters: [threadId],
+      requestBody: jsonBody(schemaRef('ChatThreadSettingsInput')),
+      responses: {
+        200: jsonResponse('Settings updated', {
+          type: 'object',
+          required: ['muted', 'hidden'],
+          properties: { muted: { type: 'boolean' }, hidden: { type: 'boolean' } },
+        }),
+        400: commonErrors[400],
+        401: commonErrors[401],
+        403: commonErrors[403],
+        404: commonErrors[404],
+      },
+    },
+  },
   '/chat/threads/{id}/messages': {
     get: {
       tags: ['Chat'],

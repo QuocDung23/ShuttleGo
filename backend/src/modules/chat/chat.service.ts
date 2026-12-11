@@ -1,12 +1,14 @@
-import { IsNull, type SelectQueryBuilder } from 'typeorm';
+import { In, IsNull, type SelectQueryBuilder } from 'typeorm';
 import type { AuthUser } from '@/common/auth.js';
-import { ChatSender, UserRole, VenueStatus } from '@/common/enums.js';
+import { ChatSender, NotificationType, UserRole, VenueStatus } from '@/common/enums.js';
 import { forbidden, notFound } from '@/common/http-error.js';
 import { paginate } from '@/common/validation.js';
 import { AppDataSource } from '@/database/data-source.js';
 import { Booking } from '@/modules/bookings/booking.entity.js';
 import { ChatMessage } from '@/modules/chat/chat-message.entity.js';
 import { ChatThread } from '@/modules/chat/chat-thread.entity.js';
+import { ChatThreadSetting } from '@/modules/chat/chat-thread-setting.entity.js';
+import { persistForUser, publishCreated } from '@/modules/notifications/notifications.service.js';
 import {
   otherSide,
   participantSide,
@@ -27,6 +29,7 @@ import { realtime } from '@/realtime/realtime.js';
 
 const threadRepo = () => AppDataSource.getRepository(ChatThread);
 const messageRepo = () => AppDataSource.getRepository(ChatMessage);
+const settingsRepo = () => AppDataSource.getRepository(ChatThreadSetting);
 
 const THREAD_RELATIONS = { venue: true, player: true, booking: { court: true } } as const;
 
@@ -47,7 +50,8 @@ function whereUnreadFor<T extends object>(qb: SelectQueryBuilder<T>, userId: num
 async function threadExtras(threadIds: number[], user: AuthUser) {
   const lastMessages = new Map<number, ChatMessage>();
   const unread = new Map<number, number>();
-  if (threadIds.length === 0) return { lastMessages, unread };
+  const muted = new Map<number, boolean>();
+  if (threadIds.length === 0) return { lastMessages, unread, muted };
 
   const latest = await messageRepo()
     .createQueryBuilder('m')
@@ -72,7 +76,10 @@ async function threadExtras(threadIds: number[], user: AuthUser) {
     .getRawMany<{ threadId: number | string; count: number }>();
   for (const row of counts) unread.set(Number(row.threadId), Number(row.count));
 
-  return { lastMessages, unread };
+  const settings = await settingsRepo().findBy({ threadId: In(threadIds), userId: user.id });
+  for (const setting of settings) muted.set(setting.threadId, setting.muted);
+
+  return { lastMessages, unread, muted };
 }
 
 /** Loads a thread with its venue (404 if missing) and the user's side of it. */
@@ -83,10 +90,11 @@ async function loadThread(id: number, user: AuthUser) {
 }
 
 async function threadDto(thread: ChatThread, user: AuthUser) {
-  const { lastMessages, unread } = await threadExtras([thread.id], user);
+  const { lastMessages, unread, muted } = await threadExtras([thread.id], user);
   return toThreadDto(thread, {
     lastMessage: lastMessages.get(thread.id) ?? null,
     unreadCount: unread.get(thread.id) ?? 0,
+    muted: muted.get(thread.id) ?? false,
   });
 }
 
@@ -101,6 +109,10 @@ export async function findThreads({ page, limit, venueId }: QueryThreadsInput, u
     .where('t.last_message_at IS NOT NULL');
   if (user.role !== UserRole.ADMIN) {
     qb.andWhere('(t.player_id = :userId OR v.owner_id = :userId)', { userId: user.id });
+    qb.andWhere(`NOT EXISTS (
+      SELECT 1 FROM chat_thread_settings s
+      WHERE s.thread_id = t.id AND s.user_id = :chatUserId AND s.hidden_at IS NOT NULL
+    )`, { chatUserId: user.id });
   }
   if (venueId) qb.andWhere('t.venue_id = :venueId', { venueId });
 
@@ -112,11 +124,12 @@ export async function findThreads({ page, limit, venueId }: QueryThreadsInput, u
     .limit(limit)
     .getManyAndCount();
 
-  const { lastMessages, unread } = await threadExtras(threads.map((t) => t.id), user);
+  const { lastMessages, unread, muted } = await threadExtras(threads.map((t) => t.id), user);
   const data = threads.map((thread) =>
     toThreadDto(thread, {
       lastMessage: lastMessages.get(thread.id) ?? null,
       unreadCount: unread.get(thread.id) ?? 0,
+      muted: muted.get(thread.id) ?? false,
     }),
   );
   return paginate([data, total], { page, limit });
@@ -186,6 +199,7 @@ export async function openThread(input: OpenThreadInput, user: AuthUser) {
     where: { venueId: venue.id, playerId },
     relations: THREAD_RELATIONS,
   });
+  await settingsRepo().update({ threadId: thread!.id, userId: user.id }, { hiddenAt: null });
   return threadDto(thread!, user);
 }
 
@@ -209,13 +223,32 @@ export async function findMessages(threadId: number, query: QueryMessagesInput, 
 export async function sendMessage(threadId: number, { text }: SendMessageInput, user: AuthUser) {
   const { thread, venue } = await loadThread(threadId, user);
   const sender = participantSide(thread, venue, user);
+  const recipientId = sender === ChatSender.PLAYER ? venue.ownerId : thread.playerId;
+  const senderName = sender === ChatSender.PLAYER
+    ? thread.player?.fullName ?? 'Người chơi'
+    : venue.name;
 
-  const message = await AppDataSource.transaction(async (manager) => {
+  const { message, notification } = await AppDataSource.transaction(async (manager) => {
     const saved = await manager.save(
       manager.create(ChatMessage, { threadId, sender, senderId: user.id, body: text, readAt: null }),
     );
     await manager.update(ChatThread, threadId, { lastMessageAt: saved.createdAt });
-    return saved;
+    await manager
+      .createQueryBuilder()
+      .update(ChatThreadSetting)
+      .set({ hiddenAt: null })
+      .where('thread_id = :threadId AND hidden_at IS NOT NULL', { threadId })
+      .execute();
+    const recipientSettings = await manager.findOne(ChatThreadSetting, {
+      where: { threadId, userId: recipientId },
+    });
+    const notification = recipientSettings?.muted ? null : await persistForUser(manager, {
+      userId: recipientId,
+      type: NotificationType.CHAT_MESSAGE,
+      title: `Tin nhắn mới từ ${senderName}`,
+      body: text,
+    });
+    return { message: saved, notification };
   });
 
   const dto = toMessageDto(message);
@@ -225,7 +258,28 @@ export async function sendMessage(threadId: number, { text }: SendMessageInput, 
     playerId: thread.playerId,
     message: dto,
   });
+  if (notification) publishCreated(notification);
   return dto;
+}
+
+/** Hides or mutes a thread for this participant only. */
+export async function updateThreadSettings(
+  threadId: number,
+  input: { muted: boolean; hidden: boolean },
+  user: AuthUser,
+) {
+  const { thread, venue } = await loadThread(threadId, user);
+  participantSide(thread, venue, user);
+  await settingsRepo().upsert(
+    {
+      threadId,
+      userId: user.id,
+      muted: input.muted,
+      hiddenAt: input.hidden ? new Date() : null,
+    },
+    ['threadId', 'userId'],
+  );
+  return { muted: input.muted, hidden: input.hidden };
 }
 
 /** Marks every message the other side sent as read by the user. */

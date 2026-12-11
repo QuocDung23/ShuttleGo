@@ -39,6 +39,8 @@ export type ChatThread = {
   lastMessage: ChatMessage | null;
   /** Messages from the other side the viewer has not read. */
   unreadCount: number;
+  /** Whether this participant muted push notifications for the thread. */
+  muted: boolean;
   /** Time of the last message (creation time while the thread is empty). */
   updatedAt: string;
   createdAt: string;

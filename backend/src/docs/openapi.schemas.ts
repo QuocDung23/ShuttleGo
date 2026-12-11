@@ -537,7 +537,7 @@ export const openApiSchemas = {
   },
   ChatThread: {
     type: 'object',
-    required: ['id', 'venueId', 'venueName', 'playerId', 'playerName', 'unreadCount', 'updatedAt', 'createdAt'],
+    required: ['id', 'venueId', 'venueName', 'playerId', 'playerName', 'unreadCount', 'muted', 'updatedAt', 'createdAt'],
     properties: {
       id: { type: 'string', example: '7' },
       venueId: { type: 'integer' },
@@ -561,6 +561,7 @@ export const openApiSchemas = {
       },
       lastMessage: { allOf: [{ $ref: '#/components/schemas/ChatMessage' }], nullable: true },
       unreadCount: { type: 'integer', description: 'Unread messages from the other side (0 for admins)' },
+      muted: { type: 'boolean', description: 'Whether the caller muted chat notifications' },
       updatedAt: { type: 'string', format: 'date-time', description: 'Time of the last message' },
       createdAt: { type: 'string', format: 'date-time' },
     },
@@ -578,6 +579,11 @@ export const openApiSchemas = {
     type: 'object',
     required: ['text'],
     properties: { text: { type: 'string', minLength: 1, maxLength: 2000 } },
+  },
+  ChatThreadSettingsInput: {
+    type: 'object',
+    required: ['muted', 'hidden'],
+    properties: { muted: { type: 'boolean' }, hidden: { type: 'boolean' } },
   },
   ReadAllNotificationsInput: {
     type: 'object',

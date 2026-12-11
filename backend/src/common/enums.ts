@@ -44,6 +44,7 @@ export enum PaymentStatus {
 }
 
 export enum NotificationType {
+  CHAT_MESSAGE = 'chat_message',
   BOOKING_CREATED = 'booking_created',
   BOOKING_CONFIRMED = 'booking_confirmed',
   BOOKING_CANCELLED = 'booking_cancelled',
