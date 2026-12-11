@@ -2,6 +2,7 @@ import { amenityPaths } from '@/modules/amenities/amenities.openapi.js';
 import { authPaths } from '@/modules/auth/auth.openapi.js';
 import { bookingPaths } from '@/modules/bookings/bookings.openapi.js';
 import { bookingHoldPaths } from '@/modules/bookings/booking-holds.openapi.js';
+import { chatPaths } from '@/modules/chat/chat.openapi.js';
 import { courtPaths } from '@/modules/courts/courts.openapi.js';
 import { favoritePaths } from '@/modules/favorites/favorites.openapi.js';
 import { healthPaths } from '@/modules/health/health.openapi.js';
@@ -35,6 +36,7 @@ export const openApiDocument = {
     { name: 'Bookings' },
     { name: 'Booking holds' },
     { name: 'Notifications' },
+    { name: 'Chat' },
     { name: 'Reports' },
   ],
   paths: {
@@ -50,6 +52,7 @@ export const openApiDocument = {
     ...bookingPaths,
     ...bookingHoldPaths,
     ...notificationPaths,
+    ...chatPaths,
     ...reportPaths,
   },
   components: {

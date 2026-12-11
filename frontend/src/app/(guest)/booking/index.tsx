@@ -619,14 +619,7 @@ export default function BookingDetailsPage() {
                 router.push("/login");
                 return;
               }
-              openChat({
-                venueId: venue.id,
-                venueName: venue.name,
-                venuePhone: venue.phone,
-                playerId: user.id,
-                playerName: user.fullName,
-                playerPhone: user.phone,
-              });
+              openChat({ venueId: venue.id });
             }}
             className="h-12 w-12 items-center justify-center rounded-full active:bg-surface-container"
           >

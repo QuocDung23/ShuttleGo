@@ -1,9 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { chatRepository } from '@/data/repositories/chatRepository';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useOwnerVenueAccess } from '@/features/venue/useOwnerVenueAccess';
-import type { ChatParticipantRole, ChatThread } from '@/models/chat';
+import { chatStore, viewerSide } from '@/features/chat/chatStore';
+import type { ChatParticipantRole } from '@/models/chat';
 import { toDateKey } from '@/shared/format';
 
 export const CHAT_QUICK_REPLIES: Record<ChatParticipantRole, string[]> = {
@@ -15,64 +14,71 @@ export const CHAT_QUICK_REPLIES: Record<ChatParticipantRole, string[]> = {
   ],
 };
 
-function useAllThreads() {
-  return useSyncExternalStore(
-    chatRepository.subscribe,
-    chatRepository.getSnapshot,
-    chatRepository.getSnapshot,
-  );
+function useChatState() {
+  return useSyncExternalStore(chatStore.subscribe, chatStore.getSnapshot, chatStore.getSnapshot);
 }
 
-/** Who is looking at the chat and which threads belong to them. */
+/** Who is looking at the chat: their role decides the tab bar and empty-state copy. */
 export function useChatViewer() {
   const { user } = useAuth();
-  const isOwner = user?.role === 'owner';
-  const { venues } = useOwnerVenueAccess({ enabled: isOwner });
   const role: ChatParticipantRole | null =
     user?.role === 'owner' ? 'owner' : user?.role === 'player' ? 'player' : null;
-  const venueIds = useMemo(() => venues.map((venue) => venue.id), [venues]);
-
-  const belongsToViewer = useMemo(() => {
-    return (thread: ChatThread) => {
-      if (!user || !role) return false;
-      if (role === 'owner') return venueIds.includes(thread.venueId);
-      return thread.playerId === user.id;
-    };
-  }, [role, user, venueIds]);
-
-  return { user, role, belongsToViewer };
+  return { user, role };
 }
 
-export function unreadCount(thread: ChatThread, role: ChatParticipantRole) {
-  return thread.messages.reduce(
-    (count, message) => (message.sender !== role && !message.readAt ? count + 1 : count),
-    0,
-  );
-}
-
-/** Threads with at least one message, newest first. */
+/** The user's threads with at least one message, newest first. */
 export function useChatThreads() {
-  const all = useAllThreads();
-  const { role, belongsToViewer } = useChatViewer();
+  const state = useChatState();
+  const { role } = useChatViewer();
 
-  return useMemo(() => {
-    const threads = all
-      .filter((thread) => thread.messages.length > 0 && belongsToViewer(thread))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    const unread = role ? threads.reduce((sum, t) => sum + unreadCount(t, role), 0) : 0;
-    return { threads, unread, role };
-  }, [all, belongsToViewer, role]);
+  const threads = useMemo(
+    () =>
+      Object.values(state.threads)
+        .filter((thread) => thread.lastMessage !== null)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [state.threads],
+  );
+
+  return {
+    threads,
+    unread: state.unread,
+    role,
+    userId: state.userId,
+    loading: state.listStatus === 'idle' || state.listStatus === 'loading',
+    error: state.listStatus === 'error' ? state.listError : null,
+    refresh: chatStore.refreshList,
+  };
 }
 
 export function useChatUnreadCount() {
-  return useChatThreads().unread;
+  return useChatState().unread;
 }
 
+/** One thread and its messages; loads both on first use. */
 export function useChatThread(threadId: string | undefined) {
-  const all = useAllThreads();
-  const { role, belongsToViewer } = useChatViewer();
-  const thread = all.find((item) => item.id === threadId) ?? null;
-  return { thread: thread && belongsToViewer(thread) ? thread : null, exists: !!thread, role };
+  const state = useChatState();
+  const id = threadId ?? '';
+  const thread = state.threads[id] ?? null;
+  const missing = !id || !!state.missing[id];
+  const messages = state.messages[id];
+  const signedIn = state.userId !== null;
+
+  useEffect(() => {
+    if (!id || !signedIn) return;
+    void chatStore.ensureThread(id);
+    void chatStore.loadLatest(id);
+  }, [id, signedIn]);
+
+  return {
+    thread,
+    missing,
+    messages: messages?.items ?? [],
+    loaded: !!messages?.loaded,
+    loadingOlder: !!messages?.loadingOlder,
+    hasMore: !!messages?.hasMore,
+    error: messages?.error ?? null,
+    side: thread ? viewerSide(thread, state.userId) : null,
+  };
 }
 
 /** Initials from a person or venue name, e.g. "Sân cầu lông Kỳ Hòa" -> "KH". */

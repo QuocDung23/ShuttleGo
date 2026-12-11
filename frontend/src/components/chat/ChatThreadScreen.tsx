@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Linking,
@@ -14,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { OwnerText } from '@/components/ui/owner-ui';
-import { chatRepository } from '@/data/repositories/chatRepository';
+import { chatStore } from '@/features/chat/chatStore';
 import {
   CHAT_QUICK_REPLIES,
   chatClock,
@@ -38,7 +40,11 @@ function buildRows(messages: ChatMessage[], role: ChatParticipantRole): Row[] {
     }
     const mine = message.sender === role;
     let meta = chatClock(message.createdAt);
-    if (index === lastMineIndex) {
+    if (message.status === 'sending') {
+      meta += ' · Đang gửi';
+    } else if (message.status === 'failed') {
+      meta = 'Không gửi được · Chạm để thử lại';
+    } else if (index === lastMineIndex) {
       const seen = !!message.readAt || index < messages.length - 1;
       meta += seen ? ' · Đã xem' : ' · Đã gửi';
     }
@@ -51,18 +57,27 @@ function buildRows(messages: ChatMessage[], role: ChatParticipantRole): Row[] {
 export function ChatThreadScreen({ threadId }: { threadId: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { thread, role } = useChatThread(threadId);
+  const {
+    thread,
+    missing,
+    messages,
+    loaded,
+    loadingOlder,
+    hasMore,
+    error,
+    side: role,
+  } = useChatThread(threadId);
   const [draft, setDraft] = useState('');
 
-  const messageCount = thread?.messages.length ?? 0;
+  // Mark read when the thread opens and whenever a new message arrives while it is open.
+  const openThreadId = thread?.id;
+  const unreadCount = thread?.unreadCount ?? 0;
+  const lastMessageId = messages.length ? messages[messages.length - 1].id : '';
   useEffect(() => {
-    if (thread && role) chatRepository.markRead(thread.id, role);
-  }, [messageCount, role, thread]);
+    if (openThreadId && loaded) chatStore.markRead(openThreadId);
+  }, [openThreadId, loaded, lastMessageId, unreadCount]);
 
-  const rows = useMemo(
-    () => (thread && role ? buildRows(thread.messages, role) : []),
-    [role, thread],
-  );
+  const rows = useMemo(() => (role ? buildRows(messages, role) : []), [messages, role]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -79,9 +94,18 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
   const phone = thread ? (isOwner ? thread.playerPhone : thread.venuePhone) : null;
 
   const send = (text: string) => {
-    if (!thread || !role || !text.trim()) return;
-    chatRepository.sendMessage(thread.id, role, text);
+    if (!thread || !text.trim()) return;
+    chatStore.send(thread.id, text);
     setDraft('');
+  };
+
+  const onFailedMessage = (message: ChatMessage) => {
+    if (!thread) return;
+    Alert.alert('Tin nhắn chưa được gửi', message.text, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => chatStore.discard(thread.id, message.id) },
+      { text: 'Gửi lại', onPress: () => chatStore.retry(thread.id, message.id) },
+    ]);
   };
 
   const openBooking = (booking: ChatBookingRef) => {
@@ -125,7 +149,7 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
         </View>
       </View>
 
-      {!thread || !role ? (
+      {missing ? (
         <View className="flex-1 items-center justify-center gap-2 px-6">
           <OwnerText className="font-familjen-semibold text-title-sm">
             Không tìm thấy cuộc trò chuyện
@@ -133,6 +157,28 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
           <OwnerText tone="muted" className="text-center text-body">
             Cuộc trò chuyện có thể đã bị xóa hoặc không thuộc tài khoản của bạn.
           </OwnerText>
+        </View>
+      ) : !thread || !role || !loaded ? (
+        <View className="flex-1 items-center justify-center gap-3 px-6">
+          {error ? (
+            <>
+              <OwnerText tone="muted" className="text-center text-body">
+                {error}
+              </OwnerText>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void chatStore.ensureThread(threadId);
+                  void chatStore.loadLatest(threadId);
+                }}
+                className="h-11 justify-center rounded-full border border-outline px-5 active:bg-surface-container"
+              >
+                <OwnerText className="font-familjen-semibold text-label">Thử lại</OwnerText>
+              </Pressable>
+            </>
+          ) : (
+            <ActivityIndicator color={colors.primary} />
+          )}
         </View>
       ) : (
         <KeyboardAvoidingView behavior="padding" className="flex-1">
@@ -158,10 +204,18 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
               contentContainerClassName="gap-2 p-4"
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              // Inverted: the end of the list is the top, i.e. older messages.
+              onEndReached={() => {
+                if (hasMore) void chatStore.loadOlder(thread.id);
+              }}
+              onEndReachedThreshold={0.3}
               ListFooterComponent={
-                thread.booking ? (
-                  <BookingCard booking={thread.booking} onPress={() => openBooking(thread.booking!)} />
-                ) : undefined
+                <>
+                  {loadingOlder ? <ActivityIndicator color={colors.primary} className="py-2" /> : null}
+                  {thread.booking && !hasMore ? (
+                    <BookingCard booking={thread.booking} onPress={() => openBooking(thread.booking!)} />
+                  ) : null}
+                </>
               }
               renderItem={({ item }) =>
                 item.kind === 'day' ? (
@@ -169,7 +223,15 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
                     {item.label}
                   </OwnerText>
                 ) : (
-                  <MessageBubble text={item.message.text} meta={item.meta} mine={item.mine} />
+                  <MessageBubble
+                    text={item.message.text}
+                    meta={item.meta}
+                    mine={item.mine}
+                    pending={item.message.status === 'sending'}
+                    onPress={
+                      item.message.status === 'failed' ? () => onFailedMessage(item.message) : undefined
+                    }
+                  />
                 )
               }
             />
@@ -253,9 +315,26 @@ function IconButton({
   );
 }
 
-function MessageBubble({ text, meta, mine }: { text: string; meta: string; mine: boolean }) {
+function MessageBubble({
+  text,
+  meta,
+  mine,
+  pending = false,
+  onPress,
+}: {
+  text: string;
+  meta: string;
+  mine: boolean;
+  pending?: boolean;
+  onPress?: () => void;
+}) {
   return (
-    <View className={`max-w-[78%] gap-0.5 ${mine ? 'items-end self-end' : 'items-start self-start'}`}>
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      className={`max-w-[78%] gap-0.5 ${mine ? 'items-end self-end' : 'items-start self-start'} ${pending ? 'opacity-60' : ''}`}
+    >
       <View
         className={`rounded-[20px] px-3.5 py-2.5 ${mine ? 'rounded-br bg-primary' : 'rounded-bl border border-divider bg-surface'}`}
       >
@@ -266,7 +345,7 @@ function MessageBubble({ text, meta, mine }: { text: string; meta: string; mine:
       <OwnerText tone="muted" className={`text-caption ${mine ? 'pr-1' : 'pl-1'}`}>
         {meta}
       </OwnerText>
-    </View>
+    </Pressable>
   );
 }
 

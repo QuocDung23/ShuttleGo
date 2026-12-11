@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, type PropsWithChildren } from "react";
 
 import { AuthProvider } from "@/features/auth/AuthContext";
+import { ChatSync } from "@/features/chat/ChatSync";
 import { PendingBookingCountProvider } from "@/features/home/PendingBookingCountContext";
 import { RealtimeProvider } from "@/features/realtime/RealtimeProvider";
 import { colors, fontAssets } from "@/shared/theme";
@@ -36,6 +37,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>
         <RealtimeProvider>
+          <ChatSync />
           <PendingBookingCountProvider>{children}</PendingBookingCountProvider>
         </RealtimeProvider>
       </AuthProvider>

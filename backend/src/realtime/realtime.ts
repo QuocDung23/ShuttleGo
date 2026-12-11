@@ -3,8 +3,9 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Namespace, type Socket } from 'socket.io';
 import { z } from 'zod';
 import { JWT_SECRET } from '@/config/auth.js';
-import { UserRole, UserStatus, VenueStatus } from '@/common/enums.js';
+import { UserRole, UserStatus, VenueStatus, type ChatSender } from '@/common/enums.js';
 import { verifyAuthToken } from '@/common/jwt.js';
+import type { ChatMessageDto } from '@/modules/chat/chat.view.js';
 import { AppDataSource } from '@/database/data-source.js';
 import { User } from '@/modules/users/user.entity.js';
 import { Venue } from '@/modules/venues/venue.entity.js';
@@ -57,6 +58,21 @@ export type RealtimeEventData = {
     startTime: string;
     endTime: string;
     reason: 'checkout_created' | 'booking_cancelled' | 'hold_expired';
+  };
+  /** Sent to the player and the venue owner, including the sender's other devices. */
+  'chat.message_created': {
+    threadId: string;
+    venueId: number;
+    playerId: number;
+    message: ChatMessageDto;
+  };
+  /** `reader` opened the thread: messages from the other side up to `readAt` are read. */
+  'chat.thread_read': {
+    threadId: string;
+    venueId: number;
+    playerId: number;
+    reader: ChatSender;
+    readAt: string;
   };
 };
 

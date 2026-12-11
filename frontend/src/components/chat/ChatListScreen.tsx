@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { GuestTabBar } from '@/components/guest/GuestTabBar';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
-import { chatListTime, unreadCount, useChatThreads } from '@/features/chat/useChat';
+import { viewerSide } from '@/features/chat/chatStore';
+import { chatListTime, useChatThreads } from '@/features/chat/useChat';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { ChatThread } from '@/models/chat';
 import AppTabs from '@/navigation/AppTabs';
@@ -15,10 +16,23 @@ import { colors } from '@/shared/theme';
 export function ChatListScreen() {
   const router = useRouter();
   const { status } = useAuth();
-  const { threads, role } = useChatThreads();
+  const { threads, role, userId, loading, error, refresh } = useChatThreads();
+  const signedIn = status === 'signedIn';
   const isOwner = role === 'owner';
 
-  const empty = (
+  const empty = signedIn && loading ? (
+    <View className="items-center py-10">
+      <ActivityIndicator color={colors.primary} />
+    </View>
+  ) : signedIn && error ? (
+    <View className="items-center gap-2 px-4 py-10">
+      <OwnerText className="font-familjen-semibold text-title-sm">Không tải được tin nhắn</OwnerText>
+      <OwnerText tone="muted" className="max-w-[300px] text-center text-body">
+        {error}
+      </OwnerText>
+      <OwnerButton title="Thử lại" className="mt-2" onPress={() => void refresh()} />
+    </View>
+  ) : (
     <View className="items-center gap-2 px-4 py-10">
       <SymbolView
         name={{ ios: 'message', android: 'chat_bubble_outline', web: 'chat_bubble_outline' }}
@@ -49,6 +63,11 @@ export function ChatListScreen() {
         className="flex-1"
         contentContainerClassName="w-full max-w-[560px] self-center gap-2 px-4 pb-6"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          signedIn ? (
+            <RefreshControl refreshing={false} onRefresh={() => void refresh()} tintColor={colors.primary} />
+          ) : undefined
+        }
         ListHeaderComponent={
           <OwnerText className="pb-4 pt-9 font-familjen-bold text-headline-lg">Tin nhắn</OwnerText>
         }
@@ -56,8 +75,8 @@ export function ChatListScreen() {
         renderItem={({ item }) => (
           <ThreadRow
             thread={item}
-            viewerIsOwner={isOwner}
-            unread={role ? unreadCount(item, role) : 0}
+            viewerIsOwner={viewerSide(item, userId) === 'owner'}
+            unread={item.unreadCount}
             onPress={() =>
               router.push({ pathname: '/messages/[threadId]', params: { threadId: item.id } })
             }
@@ -80,7 +99,7 @@ function ThreadRow({
   unread: number;
   onPress: () => void;
 }) {
-  const last = thread.messages[thread.messages.length - 1];
+  const last = thread.lastMessage!;
   const mine = last.sender === (viewerIsOwner ? 'owner' : 'player');
   const name = viewerIsOwner ? thread.playerName : thread.venueName;
   const sub = viewerIsOwner ? 'Người chơi' : 'Chủ sân';

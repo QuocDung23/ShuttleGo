@@ -6,6 +6,8 @@ import '@/config/env.js';
 import { Amenity } from '@/modules/amenities/amenity.entity.js';
 import { Booking } from '@/modules/bookings/booking.entity.js';
 import { BookingHold } from '@/modules/bookings/booking-hold.entity.js';
+import { ChatMessage } from '@/modules/chat/chat-message.entity.js';
+import { ChatThread } from '@/modules/chat/chat-thread.entity.js';
 import { Court } from '@/modules/courts/court.entity.js';
 import { Favorite } from '@/modules/favorites/favorite.entity.js';
 import { Notification } from '@/modules/notifications/notification.entity.js';
@@ -43,6 +45,8 @@ export const AppDataSource = new DataSource({
     BookingHold,
     Notification,
     Report,
+    ChatThread,
+    ChatMessage,
   ],
   migrations: [join(import.meta.dirname, 'migrations', '*.{ts,js}')],
   migrationsTableName: 'migrations',

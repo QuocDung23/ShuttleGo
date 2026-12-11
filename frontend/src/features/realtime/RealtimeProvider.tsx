@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 
 import { getAuthToken } from '@/data/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
+import type { ChatMessageCreatedEvent, ChatThreadReadEvent } from '@/models/chat';
 
 type EventData = {
   'venue.application_submitted': { venueId: number; status: 'pending' };
@@ -51,6 +52,8 @@ type EventData = {
     endTime: string;
     reason: 'checkout_created' | 'booking_cancelled' | 'hold_expired';
   };
+  'chat.message_created': ChatMessageCreatedEvent;
+  'chat.thread_read': ChatThreadReadEvent;
 };
 
 export type RealtimeEventName = keyof EventData;
@@ -167,6 +170,31 @@ export function useRealtimeRefresh(
       appStateSubscription?.remove();
     };
   }, [enabled, eventKey, foreground]);
+}
+
+/** Calls `handler` with every `event` envelope while `enabled`. */
+export function useRealtimeEvent<K extends RealtimeEventName>(
+  event: K,
+  handler: (envelope: RealtimeEnvelope<K>) => void,
+  enabled = true,
+) {
+  const handlerRef = useRef(handler);
+
+  useEffect(() => {
+    handlerRef.current = handler;
+  }, [handler]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    // The socket's typed map does not narrow on a generic K; the payload type is still checked above.
+    const current = getSocket() as unknown as Socket;
+    const name: string = event;
+    const listener = (envelope: RealtimeEnvelope<K>) => handlerRef.current(envelope);
+    current.on(name, listener);
+    return () => {
+      current.off(name, listener);
+    };
+  }, [enabled, event]);
 }
 
 const scheduleEvents: RealtimeEventName[] = [

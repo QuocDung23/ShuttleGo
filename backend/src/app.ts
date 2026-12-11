@@ -5,6 +5,7 @@ import { amenitiesRouter } from '@/modules/amenities/amenities.routes.js';
 import { authRouter } from '@/modules/auth/auth.routes.js';
 import { bookingsRouter } from '@/modules/bookings/bookings.routes.js';
 import { bookingHoldsRouter } from '@/modules/bookings/booking-holds.routes.js';
+import { chatRouter } from '@/modules/chat/chat.routes.js';
 import { courtsRouter } from '@/modules/courts/courts.routes.js';
 import { docsRouter } from '@/modules/docs/docs.routes.js';
 import { favoritesRouter } from '@/modules/favorites/favorites.routes.js';
@@ -36,6 +37,7 @@ api.use('/favorites', favoritesRouter);
 api.use('/bookings', bookingsRouter);
 api.use('/booking-holds', bookingHoldsRouter);
 api.use('/notifications', notificationsRouter);
+api.use('/chat', chatRouter);
 api.use('/reports', reportsRouter);
 app.use('/api', api);
 

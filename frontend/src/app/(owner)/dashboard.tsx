@@ -45,18 +45,8 @@ export default function DashboardPage() {
                   ? () =>
                       openChat({
                         venueId: primaryVenue.id,
-                        venueName: venueName || primaryVenue.name,
                         playerId: booking.playerId ?? null,
-                        playerName: booking.customerName,
-                        playerPhone: booking.customerPhone ?? null,
-                        booking: booking.code
-                          ? {
-                              id: Number(booking.id),
-                              code: booking.code,
-                              label: booking.time,
-                              status: booking.bookingStatus ?? 'pending',
-                            }
-                          : null,
+                        bookingId: booking.code && Number(booking.id) > 0 ? Number(booking.id) : null,
                       })
                   : undefined
               }

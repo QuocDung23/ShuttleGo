@@ -10,7 +10,7 @@ import { bookingRepository } from '@/data/repositories/bookingRepository';
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { useAuth } from '@/features/auth/AuthContext';
 import { bookingStatusLabel } from '@/features/booking/bookingView';
-import { chatBookingRef, useOpenChat } from '@/features/chat/useOpenChat';
+import { useOpenChat } from '@/features/chat/useOpenChat';
 import type { ApiBooking } from '@/models/booking';
 import { useRealtimeRefresh } from '@/features/realtime/RealtimeProvider';
 import { formatBookingDate, formatMoney, formatTimeRange } from '@/shared/format';
@@ -208,14 +208,7 @@ export default function BookingSuccessPage() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() =>
-                  openChat({
-                    venueId: venue.id,
-                    venueName: venue.name,
-                    playerId: user.id,
-                    playerName: user.fullName,
-                    playerPhone: user.phone,
-                    booking: chatBookingRef(booking),
-                  })
+                  openChat({ venueId: venue.id, bookingId: booking.id })
                 }
                 className="min-h-12 flex-row items-center gap-2 rounded-full border border-outline px-4 active:bg-surface-container"
               >
