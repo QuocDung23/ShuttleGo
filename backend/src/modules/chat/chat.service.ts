@@ -247,6 +247,7 @@ export async function sendMessage(threadId: number, { text }: SendMessageInput, 
       type: NotificationType.CHAT_MESSAGE,
       title: `Tin nhắn mới từ ${senderName}`,
       body: text,
+      chatThreadId: thread.id,
     });
     return { message: saved, notification };
   });

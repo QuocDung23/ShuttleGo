@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -73,9 +73,9 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
   const openThreadId = thread?.id;
   const unreadCount = thread?.unreadCount ?? 0;
   const lastMessageId = messages.length ? messages[messages.length - 1].id : '';
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (openThreadId && loaded) chatStore.markRead(openThreadId);
-  }, [openThreadId, loaded, lastMessageId, unreadCount]);
+  }, [openThreadId, loaded, lastMessageId, unreadCount]));
 
   const rows = useMemo(() => (role ? buildRows(messages, role) : []), [messages, role]);
 

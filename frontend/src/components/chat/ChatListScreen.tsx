@@ -189,7 +189,6 @@ function ThreadRow({
   const last = thread.lastMessage!;
   const mine = last.sender === (viewerIsOwner ? 'owner' : 'player');
   const name = viewerIsOwner ? thread.playerName : thread.venueName;
-  const sub = viewerIsOwner ? 'Người chơi' : 'Chủ sân';
 
   const updateSettings = async (settings: { muted: boolean; hidden: boolean }) => {
     try {
@@ -205,7 +204,7 @@ function ThreadRow({
       overshootRight={false}
       rightThreshold={44}
       renderRightActions={() => (
-        <View className="flex-row overflow-hidden rounded-3xl">
+        <View className="flex-row overflow-hidden rounded-2xl">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={muted ? 'Bật thông báo cuộc trò chuyện' : 'Tắt thông báo cuộc trò chuyện'}
@@ -243,26 +242,23 @@ function ThreadRow({
         accessibilityRole="button"
         accessibilityLabel={`${name}${unread ? `, ${unread} tin chưa đọc` : ''}${muted ? ', đã tắt thông báo' : ''}`}
         onPress={onPress}
-        className="flex-row items-center gap-3 rounded-3xl border border-divider bg-surface px-4 py-3 active:bg-surface-container-low"
+        className="min-h-[76px] flex-row items-center gap-3 rounded-2xl border border-outline bg-surface px-3 py-3 active:bg-surface-container-low"
       >
-        <ChatAvatar name={name} size={48} />
-        <View className="min-w-0 flex-1 gap-0.5">
-          <View className="flex-row items-baseline justify-between gap-2">
-            <OwnerText numberOfLines={1} className="flex-1 font-familjen-semibold text-title-sm">
+        <ChatAvatar name={name} size={46} />
+        <View className="min-w-0 flex-1 gap-1">
+          <View className="flex-row items-center gap-2">
+            <OwnerText numberOfLines={1} className="flex-1 font-familjen-semibold text-body-lg">
               {name}
             </OwnerText>
-            <OwnerText tone="muted" className="text-caption">
+            <OwnerText tone="muted" className="shrink-0 text-caption">
               {chatListTime(last.createdAt)}
             </OwnerText>
           </View>
-          <OwnerText tone="muted" className="text-caption">
-            {sub}
-          </OwnerText>
           <View className="flex-row items-center gap-2">
             <OwnerText
               numberOfLines={1}
               tone={unread ? 'default' : 'muted'}
-              className={`flex-1 text-body ${unread ? 'font-familjen-semibold' : ''}`}
+              className={`flex-1 text-body-sm ${unread ? 'font-familjen-semibold' : ''}`}
             >
               {mine ? 'Bạn: ' : ''}
               {last.text}
@@ -270,7 +266,7 @@ function ThreadRow({
             {muted ? (
               <SymbolView
                 name={{ ios: 'bell.slash', android: 'notifications_off', web: 'notifications_off' }}
-                size={16}
+                size={15}
                 tintColor={colors.onSurfaceVariant}
               />
             ) : null}

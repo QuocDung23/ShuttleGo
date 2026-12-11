@@ -34,7 +34,15 @@ export default function NotificationsPage() {
         <NotificationList
           notifications={viewModel.notifications}
           unreadIds={viewModel.unreadIds}
-          onMarkRead={viewModel.markRead}
+          onPress={(notification) => {
+            viewModel.markRead(notification.id);
+            if (notification.chatThreadId) {
+              router.push({
+                pathname: '/messages/[threadId]',
+                params: { threadId: notification.chatThreadId },
+              });
+            }
+          }}
         />
       )}
     </OwnerPage>

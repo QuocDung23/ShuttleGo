@@ -15,11 +15,16 @@ const repo = () => AppDataSource.getRepository(Notification);
 
 type NotificationInput = Pick<CreateNotificationInput, 'userId' | 'type' | 'title' | 'body'> & {
   bookingId?: number | null;
+  chatThreadId?: number | null;
 };
 
 export async function persistForUser(manager: EntityManager, input: NotificationInput) {
   const notifications = manager.getRepository(Notification);
-  return notifications.save(notifications.create({ ...input, bookingId: input.bookingId ?? null }));
+  return notifications.save(notifications.create({
+    ...input,
+    bookingId: input.bookingId ?? null,
+    chatThreadId: input.chatThreadId ?? null,
+  }));
 }
 
 export function publishCreated(notification: Notification) {
@@ -29,6 +34,7 @@ export function publishCreated(notification: Notification) {
     title: notification.title,
     body: notification.body,
     bookingId: notification.bookingId,
+    chatThreadId: notification.chatThreadId,
     isRead: notification.isRead,
     createdAt: notification.createdAt.toISOString(),
   });
@@ -58,6 +64,7 @@ export function publishCreated(notification: Notification) {
     },
     notificationId: notification.id,
     ...(notification.bookingId != null && { bookingId: notification.bookingId }),
+    ...(notification.chatThreadId != null && { chatThreadId: notification.chatThreadId }),
   }));
 }
 

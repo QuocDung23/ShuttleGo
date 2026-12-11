@@ -14,6 +14,7 @@ function toAppNotification(item: ApiNotification): AppNotification {
     description: item.body,
     ago: formatRelativeTime(item.createdAt),
     isCancellation: item.type.toLowerCase().includes("cancel"),
+    ...(item.chatThreadId != null && { chatThreadId: String(item.chatThreadId) }),
   };
 }
 
