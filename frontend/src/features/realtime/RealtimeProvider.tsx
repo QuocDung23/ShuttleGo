@@ -171,25 +171,35 @@ export function RealtimeProvider({ children }: PropsWithChildren) {
       return null;
     });
 
-    const showBanner = ({ data }: RealtimeEnvelope<'notification.created'>) => {
+    const scheduleBanner = (title: string, body: string) => {
       if (AppState.currentState !== 'active') return;
       void notificationsReady.then(async (notifications) => {
         if (!notifications || disposed) return;
         const permission = await notifications.getPermissionsAsync();
         if (!permission.granted || disposed || AppState.currentState !== 'active') return;
         await notifications.scheduleNotificationAsync({
-          content: { title: data.title, body: data.body },
+          content: { title, body },
           trigger: null,
         });
       }).catch((error: unknown) => console.warn('Could not show notification banner', error));
     };
+    const showBanner = ({ data }: RealtimeEnvelope<'notification.created'>) => {
+      scheduleBanner(data.title, data.body);
+    };
+    const showChatBanner = ({ data }: RealtimeEnvelope<'chat.message_created'>) => {
+      if (!user || data.message.sender === user.role) return;
+      const title = data.message.sender === 'owner' ? 'Chủ sân gửi tin nhắn' : 'Người chơi gửi tin nhắn';
+      scheduleBanner(title, data.message.text);
+    };
     current.on('notification.created', showBanner);
+    current.on('chat.message_created', showChatBanner);
 
     return () => {
       disposed = true;
       current.off('notification.created', showBanner);
+      current.off('chat.message_created', showChatBanner);
     };
-  }, [status, userId]);
+  }, [status, user, userId]);
 
   return children;
 }
