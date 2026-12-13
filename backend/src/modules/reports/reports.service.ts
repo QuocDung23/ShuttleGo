@@ -2,6 +2,7 @@ import { ReportStatus } from '@/common/enums.js';
 import { notFound } from '@/common/http-error.js';
 import { definedOnly, paginate, skipTake } from '@/common/validation.js';
 import { AppDataSource } from '@/database/data-source.js';
+import { notify, reportUpdatedNotifications } from '@/modules/notifications/notification-events.js';
 import { Report } from '@/modules/reports/report.entity.js';
 import type { CreateReportInput, QueryReportsInput, UpdateReportInput } from '@/modules/reports/reports.schema.js';
 
@@ -35,10 +36,14 @@ export async function create(input: CreateReportInput) {
 export async function update(id: number, input: UpdateReportInput) {
   const report = await repo().findOneBy({ id });
   if (!report) throw notFound(`Report #${id} not found`);
+  const before = { status: report.status };
   repo().merge(report, input);
   // resolved_at is set when the report is closed, cleared when it is reopened
   if (input.status) report.resolvedAt = CLOSED.includes(input.status) ? new Date() : null;
-  await repo().save(report);
+  await AppDataSource.transaction(async (manager) => {
+    await manager.save(report);
+    await notify(manager, reportUpdatedNotifications(before, report));
+  });
   return findOne(id);
 }
 

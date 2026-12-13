@@ -1,10 +1,20 @@
 import { z } from 'zod';
 import { VenueStatus } from '@/common/enums.js';
+import { isAcceptableImageUrl } from '@/common/image-storage.js';
 import { dateString, idParam, pagination, timeString } from '@/common/validation.js';
 
 const amenityIds = z
   .array(idParam)
   .refine((ids) => new Set(ids).size === ids.length, 'amenityIds must be unique');
+
+/**
+ * An image is sent as a `data:image/...;base64,` URL (stored to disk by the
+ * service), kept as its existing `/uploads/...` path, or given as an http(s) URL.
+ */
+const imageUrl = z
+  .string()
+  .trim()
+  .refine(isAcceptableImageUrl, 'Must be a data:image URL, an /uploads path or an http(s) URL');
 
 const venuePriceRuleInput = z.object({
   label: z.enum(['Giờ thường', 'Giờ cao điểm']),
@@ -25,13 +35,13 @@ export const createVenueSchema = z.object({
   courtCount: z.number().int().min(1).max(100),
   phone: z.string().max(20).nullable().optional(),
   description: z.string().nullable().optional(),
-  coverImageUrl: z.string().nullable().optional(),
+  coverImageUrl: imageUrl.nullable().optional(),
   /** extra VND added on weekends */
   weekendSurcharge: z.number().int().min(0).optional(),
   bankName: z.string().max(100).nullable().optional(),
   bankAccountNo: z.string().max(50).nullable().optional(),
   bankAccountHolder: z.string().max(100).nullable().optional(),
-  bankQrImageUrl: z.string().nullable().optional(),
+  bankQrImageUrl: imageUrl.nullable().optional(),
   /** amenity ids to attach */
   amenityIds: amenityIds.optional(),
   /** Exactly two adjacent pricing windows: regular then peak. */
@@ -45,8 +55,7 @@ export const updateVenueSchema = createVenueSchema
 
 export const reviewVenueSchema = z.object({
   status: z.enum(VenueStatus),
-  /** admin user id */
-  reviewedBy: idParam,
+  // The reviewer is always the authenticated admin; a client-sent `reviewedBy` is stripped.
   reviewNote: z.string().max(500).nullable().optional(),
 });
 

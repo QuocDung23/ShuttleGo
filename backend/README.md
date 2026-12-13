@@ -25,7 +25,8 @@ thêm tiền tố `Bearer` vào header cho các endpoint được bảo vệ.
 | --- | --- |
 | `npm run dev` | Chạy dev, tự reload (tsx watch) |
 | `npm run build` / `npm start` | Build ra `dist/` và chạy bản build |
-| `npm test` | Chạy test contract realtime |
+| `npm test` | Chạy test (không cần database) |
+| `npm run images:extract` | Chuyển ảnh venue còn lưu base64 trong DB ra thư mục `uploads/` (chạy một lần, chạy lại an toàn) |
 | `npm run typecheck` | Kiểm tra type |
 | `npm run migration:generate -- src/database/migrations/<Ten>` | Sinh migration từ thay đổi entity |
 | `npm run migration:run` / `migration:revert` | Chạy / rollback migration |
@@ -143,6 +144,14 @@ Quyền:
   Đổi `status` → `confirmed` / `cancelled` thì tự set `confirmedAt` / `cancelledAt`; đổi `paymentStatus` → `paid` thì tự set `paidAt`.
 - **Price rules**: các khung giờ trong cùng một venue không được chồng nhau.
 - **Reports**: đổi `status` → `resolved`/`rejected` thì tự set `resolvedAt`.
+- **Notifications**: tự tạo trong cùng transaction với thay đổi: chủ sân/admin xác nhận, hủy hoặc
+  đánh dấu đã thanh toán một đơn (báo cho người chơi và chủ sân, trừ người thao tác); người chơi
+  báo chuyển khoản (báo chủ sân); admin duyệt/từ chối/tạm ngưng sân (báo chủ sân); admin đổi trạng
+  thái báo cáo (báo người gửi). Khách vãng lai không có tài khoản thì không có thông báo.
+- **Ảnh** (`coverImageUrl`, `bankQrImageUrl` của venue): client gửi `data:image/...;base64,...`
+  (JPEG/PNG/WebP, tối đa 5 MB). Server kiểm tra byte đầu file, ghi vào `UPLOAD_DIR` (mặc định
+  `backend/uploads/`) và chỉ lưu đường dẫn tương đối `/uploads/<uuid>.<ext>` vào DB, phục vụ tại
+  `http://<host>:<PORT>/uploads/...`. Ảnh cũ bị thay hoặc sân bị xoá thì file cũng bị xoá.
 - **Venues**: `GET /venues/:id` trả kèm owner, amenities, courts, operatingHours, priceRules.
   `POST /venues` tạo Venue, 2 price rules và `courtCount` Court (`Sân 1..N`, `isActive: true`)
   trong cùng transaction; `courts` được trả theo `id ASC`. `courtCount` không phải cột DB và
@@ -187,4 +196,4 @@ curl -X PATCH localhost:3000/api/bookings/1 -H "Authorization: Bearer $TOKEN" -H
 
 - Tự tính `totalAmount` từ `price_rules` + `weekendSurcharge`. Hiện client phải gửi lên.
 - Kiểm tra giờ đặt có nằm trong `operating_hours` hay không.
-- Upload ảnh (`avatarUrl`, `coverImageUrl`, `proofImageUrl` đang là URL dạng text).
+- Lưu ảnh cho `avatarUrl` và `proofImageUrl` (hiện vẫn là text; app chưa dùng hai trường này).

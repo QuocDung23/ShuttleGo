@@ -451,8 +451,8 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     })).status, 200);
     await assertNotification('payment_reported', owner.token, booking.id);
     const ownerNotice = (await notifications(owner.token)).find((item) => item.bookingId === booking.id);
-    assert.equal(ownerNotice?.title, 'Đã đặt sân');
-    assert.ok(ownerNotice?.body.startsWith('Week 5 test account đã đặt '));
+    assert.equal(ownerNotice?.title, 'Đơn đặt sân mới chờ xác nhận');
+    assert.ok(ownerNotice?.body.startsWith('Người chơi đã báo chuyển khoản cho lịch '));
     assert.ok(ownerNotice?.body.includes('15:00–16:00'));
     assert.ok(!(await notifications(player.token)).some((item) => item.bookingId === booking.id));
   });
@@ -478,9 +478,9 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
     })).status, 200);
     await assertNotification('booking_cancelled', player.token, booking.id);
     const notice = (await notifications(player.token)).find((item) => item.bookingId === booking.id);
-    assert.equal(notice?.title, 'Đặt sân đã bị từ chối');
-    assert.equal(notice?.body,
-      `Week 5 test account đã từ chối lịch ${date}, 17:00–18:00. Lý do: Sân cần bảo trì`);
+    assert.equal(notice?.title, 'Đặt sân đã bị hủy');
+    assert.ok(notice?.body.includes(`17:00–18:00 ngày ${date.split('-').reverse().join('/')}`));
+    assert.ok(notice?.body.endsWith('đã bị hủy. Lý do: Sân cần bảo trì'));
   });
 
   test('NOTI-06 | rejecting a venue saves a notification for its owner', async () => {
@@ -535,8 +535,9 @@ describe('HTTP + PostgreSQL | venue and booking lifecycle', {
       const confirmation = await playerEvent;
       assert.ok(confirmation, 'No confirmation notification reached the player session.');
       assert.equal((confirmation.data as { type: string }).type, 'booking_confirmed');
-      assert.equal((confirmation.data as { body: string }).body,
-        `Week 5 test account đã xác nhận lịch ${date}, 20:00–21:00.`);
+      const confirmationBody = (confirmation.data as { body: string }).body;
+      assert.ok(confirmationBody.includes(`20:00–21:00 ngày ${date.split('-').reverse().join('/')}`));
+      assert.ok(confirmationBody.endsWith('đã được xác nhận.'));
       assert.equal(await ownerEvent, null);
     } finally {
       await Promise.all([ownerProbe.close(), playerProbe.close()]);

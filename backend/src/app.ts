@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { errorHandler, notFoundHandler } from '@/common/error-handler.js';
+import { UPLOAD_DIR, UPLOADS_PUBLIC_PATH } from '@/common/image-storage.js';
 import { amenitiesRouter } from '@/modules/amenities/amenities.routes.js';
 import { authRouter } from '@/modules/auth/auth.routes.js';
 import { bookingsRouter } from '@/modules/bookings/bookings.routes.js';
@@ -23,6 +24,12 @@ export const app = express();
 const corsOrigin = process.env.CORS_ORIGIN;
 app.use(cors(corsOrigin ? { origin: corsOrigin.split(',').map((o) => o.trim()) } : {}));
 app.use(express.json({ limit: '1mb' }));
+
+// Uploaded images. File names are random UUIDs and never reused, so cache hard.
+app.use(
+  UPLOADS_PUBLIC_PATH,
+  express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', immutable: true, maxAge: '365d' }),
+);
 
 const api = express.Router();
 api.use('/docs', docsRouter);

@@ -38,7 +38,7 @@ export async function update(req: Request, res: Response) {
 }
 
 export async function review(req: Request, res: Response) {
-  renderOk(res, await service.review(parseId(req.params.id), reviewVenueSchema.parse(req.body)));
+  renderOk(res, await service.review(parseId(req.params.id), reviewVenueSchema.parse(req.body), req.user!));
 }
 
 export async function remove(req: Request, res: Response) {

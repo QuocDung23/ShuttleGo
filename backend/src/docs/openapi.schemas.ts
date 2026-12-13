@@ -38,6 +38,14 @@ const userWritable = {
   fcmToken: { ...nullableString, writeOnly: true },
 };
 
+const venueImage = {
+  ...nullableString,
+  description:
+    'Send a data:image/(jpeg|png|webp);base64 URL (max 5 MB) to upload; the API stores the file and returns ' +
+    'its relative path /uploads/<uuid>.<ext>, resolved against the API origin. Send the current path back to ' +
+    'keep it, or an http(s) URL.',
+};
+
 const venueWritable = {
   ownerId: { type: 'integer', minimum: 1 },
   name: { type: 'string', minLength: 1, maxLength: 150 },
@@ -46,12 +54,12 @@ const venueWritable = {
   city: { type: 'string', minLength: 1, maxLength: 100 },
   phone: { type: 'string', maxLength: 20, nullable: true },
   description: nullableString,
-  coverImageUrl: nullableString,
+  coverImageUrl: venueImage,
   weekendSurcharge: { type: 'integer', minimum: 0, default: 0 },
   bankName: { type: 'string', maxLength: 100, nullable: true },
   bankAccountNo: { type: 'string', maxLength: 50, nullable: true },
   bankAccountHolder: { type: 'string', maxLength: 100, nullable: true },
-  bankQrImageUrl: nullableString,
+  bankQrImageUrl: venueImage,
   amenityIds: {
     type: 'array',
     uniqueItems: true,
@@ -216,10 +224,9 @@ export const openApiSchemas = {
   },
   ReviewVenueInput: {
     type: 'object',
-    required: ['status', 'reviewedBy'],
+    required: ['status'],
     properties: {
       status: { type: 'string', enum: Object.values(VenueStatus) },
-      reviewedBy: { type: 'integer', minimum: 1 },
       reviewNote: { type: 'string', maxLength: 500, nullable: true },
     },
   },

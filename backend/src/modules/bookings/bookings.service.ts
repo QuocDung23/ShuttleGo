@@ -35,8 +35,13 @@ import {
   resolveOpeningWindow,
 } from '@/modules/bookings/booking-rules.js';
 import { Court } from '@/modules/courts/court.entity.js';
-import { User } from '@/modules/users/user.entity.js';
+import {
+  bookingChangeNotifications,
+  notify,
+  paymentReportedNotifications,
+} from '@/modules/notifications/notification-events.js';
 import { Venue } from '@/modules/venues/venue.entity.js';
+import { assertCanManage } from '@/modules/venues/venues.service.js';
 import { realtime, scheduleRoom, userRoom } from '@/realtime/realtime.js';
 import type {
   CreateBookingInput,
@@ -110,6 +115,8 @@ export async function create(input: CreateBookingInput, user: AuthUser) {
       relations: { operatingHours: true, priceRules: true },
     });
     if (!venue) throw badRequest(`Court #${court.id} has no venue`);
+    // Owners may only enter bookings on venues they manage; admins on any venue.
+    if (!isPlayerBooking) assertCanManage(venue, user);
     if (venue.status !== VenueStatus.APPROVED) {
       throw badRequest('Sân chưa được duyệt, chưa nhận đặt sân.');
     }
@@ -220,61 +227,36 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
     const reactivated =
       before.status === BookingStatus.CANCELLED && booking.status !== BookingStatus.CANCELLED;
 
+    const courtChanged = booking.courtId !== before.courtId;
+    let venue = booking.court?.venue;
+    // Check the target court even when the booking is cancelled in the same
+    // request, so a booking can never be moved onto another owner's venue.
+    if (courtChanged) {
+      const court = await lockActiveCourt(manager, booking.courtId);
+      venue = await assertCanManageCourtVenue(manager, court, user);
+      // Keep the loaded relation in step with the new foreign key.
+      booking.court = court;
+    }
+
     if ((slotChanged || reactivated) && booking.status !== BookingStatus.CANCELLED) {
-      if (booking.courtId !== before.courtId) await lockActiveCourt(manager, booking.courtId);
-      else await lockCourt(manager, booking.courtId);
+      if (!courtChanged) await lockCourt(manager, booking.courtId);
       await assertSlotFree(manager, booking, id);
     }
 
     applyStatusTimestamps(booking, before);
     await manager.save(booking);
     statusChanged = booking.status !== before.status;
-
-    if (
-      statusChanged &&
-      booking.playerId !== null &&
-      (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.CANCELLED)
-    ) {
-      const venue = before.courtId === booking.courtId
-        ? before.court?.venue
-        : (await manager.findOne(Court, {
-            where: { id: booking.courtId },
-            relations: { venue: true },
-          }))?.venue;
-      const owner = venue
-        ? await manager.findOne(User, {
-            where: { id: venue.ownerId },
-            select: { fullName: true },
-          })
-        : null;
-      const ownerName = owner?.fullName || 'Chủ sân';
-      const timeRange = `${booking.startTime.slice(0, 5)}–${booking.endTime.slice(0, 5)}`;
-      const confirmed = booking.status === BookingStatus.CONFIRMED;
-      const rejected = !confirmed && before.status === BookingStatus.PENDING;
-      const action = confirmed ? 'xác nhận' : rejected ? 'từ chối' : 'hủy';
-      const reason = !confirmed && input.cancelReason ? ` Lý do: ${input.cancelReason}` : '';
-      notifications.push(await persistForUser(manager, {
-        userId: booking.playerId,
-        type: confirmed ? NotificationType.BOOKING_CONFIRMED : NotificationType.BOOKING_CANCELLED,
-        title: `Đặt sân đã ${confirmed ? 'được' : 'bị'} ${action}`,
-        body: `${ownerName} đã ${action} lịch ${booking.bookingDate}, ${timeRange}.${reason}`,
-        bookingId: booking.id,
-      }));
-    }
-
-    if (
-      before.paymentStatus !== booking.paymentStatus &&
-      booking.paymentStatus === PaymentStatus.PAID &&
-      booking.playerId !== null
-    ) {
-      notifications.push(await persistForUser(manager, {
-        userId: booking.playerId,
-        type: NotificationType.PAYMENT_RECEIVED,
-        title: 'Thanh toán đã được xác nhận',
-        body: `Chủ sân đã xác nhận thanh toán cho lịch ${booking.bookingDate}, ${booking.startTime}–${booking.endTime}.`,
-        bookingId: booking.id,
-      }));
-    }
+    notifications.push(
+      ...(await notify(
+        manager,
+        bookingChangeNotifications(
+          before,
+          booking,
+          { courtName: booking.court?.name, venueName: venue?.name, ownerId: venue?.ownerId },
+          user.id,
+        ),
+      )),
+    );
   });
   notifications.forEach(publishCreated);
   const updated = await findOne(id, user);
@@ -312,7 +294,7 @@ export async function update(id: number, input: UpdateBookingInput, user: AuthUs
  */
 export async function claimPayment(id: number, user: AuthUser) {
   await expirePendingCheckoutBookings();
-  const notification = await AppDataSource.transaction(async (manager) => {
+  const reported = await AppDataSource.transaction(async (manager) => {
     // Lock the row itself (no joins) so the lock works on Postgres even when
     // relations are nullable; the ownership check only needs the id columns.
     const booking = await manager.findOne(Booking, {
@@ -352,23 +334,16 @@ export async function claimPayment(id: number, user: AuthUser) {
       where: { id: booking.courtId },
       relations: { venue: true },
     });
-    if (!court?.venue) return null;
-
-    const reporter = await manager.findOne(User, {
-      where: { id: user.id },
-      select: { fullName: true },
-    });
-    const reporterName = reporter?.fullName ?? booking.contactName;
-    const timeRange = `${booking.startTime.slice(0, 5)}–${booking.endTime.slice(0, 5)}`;
-    return persistForUser(manager, {
-      userId: court.venue.ownerId,
-      type: NotificationType.PAYMENT_REPORTED,
-      title: 'Đã đặt sân',
-      body: `${reporterName} đã đặt ${court.name} ngày ${booking.bookingDate}, ${timeRange}.`,
-      bookingId: booking.id,
-    });
+    return notify(
+      manager,
+      paymentReportedNotifications(booking, {
+        courtName: court?.name,
+        venueName: court?.venue?.name,
+        ownerId: court?.venue?.ownerId,
+      }),
+    );
   });
-  if (notification) publishCreated(notification);
+  reported.forEach(publishCreated);
   const updated = await findOne(id, user);
   const venue = updated.court?.venue;
   if (venue) {
@@ -487,6 +462,14 @@ async function lockActiveCourt(manager: EntityManager, courtId: number) {
   const court = await lockCourt(manager, courtId);
   if (!court.isActive) throw badRequest(`Court #${courtId} is not active`);
   return court;
+}
+
+/** Throws 403 unless the actor is an admin or owns the venue the court belongs to. */
+async function assertCanManageCourtVenue(manager: EntityManager, court: Court, user: AuthUser) {
+  const venue = await manager.findOneBy(Venue, { id: court.venueId });
+  if (!venue) throw badRequest(`Court #${court.id} has no venue`);
+  assertCanManage(venue, user);
+  return venue;
 }
 
 /** A slot is taken by any non-cancelled booking, except pending holds that already expired. */
