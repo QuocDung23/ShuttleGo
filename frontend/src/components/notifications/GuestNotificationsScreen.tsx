@@ -14,7 +14,7 @@ export function GuestNotificationsScreen() {
     useGuestNotificationsViewModel();
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-guest-background">
+    <SafeAreaView edges={["top"]} className="flex-1 bg-transparent">
       {/* Header */}
       <View className="min-h-16 flex-row items-center px-4">
         <Pressable
@@ -87,7 +87,7 @@ function GuestNotificationItem({
     <Pressable
       onPress={onPress}
       className={`min-h-[107px] flex-row gap-3 border-b border-guest-outline p-4 ${
-        unread ? "bg-guest-surface" : "bg-guest-background"
+        unread ? "bg-guest-surface" : "bg-transparent"
       }`}
     >
       {/* Avatar placeholder */}

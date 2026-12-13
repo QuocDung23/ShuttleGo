@@ -1,10 +1,21 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
+import Animated from "react-native-reanimated";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScheduleLegend } from "@/components/schedule/ScheduleLegend";
+import {
+  ScreenFlight,
+  brand,
+  enterUp,
+  fallbackCourtImage,
+  heroStyle,
+} from "@/components/ui/brand";
+import { resolveMediaUrl } from "@/shared/media";
 import { OwnerButton, OwnerText } from "@/components/ui/owner-ui";
 import { ApiError } from "@/data/api/client";
 import { bookingRepository } from "@/data/repositories/bookingRepository";
@@ -81,6 +92,7 @@ function updateOwnHold(
 
 export default function BookingDetailsPage() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ venueId?: string }>();
   const { user, status } = useAuth();
   const openChat = useOpenChat();
@@ -578,7 +590,7 @@ export default function BookingDetailsPage() {
     return (
       <SafeAreaView
         edges={["top", "bottom"]}
-        className="flex-1 items-center justify-center bg-guest-background px-6"
+        className="flex-1 items-center justify-center bg-transparent px-6"
       >
         <OwnerText className="text-center text-body text-guest-on-surface-variant">
           {venueError || "Không tìm thấy sân."}
@@ -587,29 +599,44 @@ export default function BookingDetailsPage() {
     );
   }
 
+  const coverImage = venue
+    ? (resolveMediaUrl(venue.coverImageUrl) ?? fallbackCourtImage(venue.id))
+    : null;
+  const venueAddress = venue
+    ? [venue.address, venue.district, venue.city].filter(Boolean).join(", ")
+    : "";
+  const hoursText =
+    availability?.openTime && availability?.closeTime
+      ? `Mở cửa ${availability.openTime.slice(0, 5)} – ${availability.closeTime.slice(0, 5)}`
+      : null;
+  const courtsText = availability?.courts.length
+    ? `${availability.courts.length} sân`
+    : null;
+
   return (
     <SafeAreaView
-      edges={["top", "bottom"]}
-      className="flex-1 bg-guest-background"
+      edges={["bottom"]}
+      className="flex-1 bg-transparent"
     >
+      <StatusBar style="dark" />
       {/* Header */}
-      <View className="flex-row items-center px-2 pb-1 pt-1">
+      <View
+        className="flex-row items-center justify-between px-1"
+        style={{ backgroundColor: brand.heroTop, paddingTop: insets.top, minHeight: 56 + insets.top }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
           onPress={() => router.back()}
-          className="h-11 w-11 items-center justify-center rounded-full"
+          className="h-12 w-12 items-center justify-center rounded-full active:bg-white/40"
         >
-          <OwnerText
-            style={{ fontSize: 26, lineHeight: 26 }}
-            className="text-guest-on-surface-variant"
-          >
-            ‹
-          </OwnerText>
+          <SymbolView
+            name={{ ios: "arrow.left", android: "arrow_back", web: "arrow_back" }}
+            size={24}
+            tintColor={colors.onSurface}
+          />
         </Pressable>
-        <OwnerText className="ml-1 flex-1 font-familjen-bold text-title text-guest-on-surface">
-          {venue?.name ?? "Đặt sân"}
-        </OwnerText>
+        <View className="flex-1" />
         {venue && user?.role !== "owner" ? (
           <Pressable
             accessibilityRole="button"
@@ -648,31 +675,72 @@ export default function BookingDetailsPage() {
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerClassName="gap-6 px-5 pb-6 pt-2"
+        contentContainerClassName="pb-6"
         showsVerticalScrollIndicator={false}
       >
-        {/* Venue info */}
-        {!bankReady && !loadingVenue && venue ? (
-          <View className="rounded-2xl border border-guest-outline bg-guest-surface p-4">
-            <OwnerText className="text-body text-guest-on-surface">
-              Sân chưa cấu hình thông tin nhận thanh toán.
-            </OwnerText>
-            <OwnerText className="mt-1 text-body-sm text-guest-on-surface-variant">
-              Vui lòng liên hệ sân qua số{" "}
-              {venue.phone ?? "đã đăng trên trang sân"} để được hỗ trợ đặt sân.
-            </OwnerText>
+        <Animated.View entering={enterUp(0)} style={[heroStyle, { paddingBottom: 24, gap: 20 }]}>
+          <View className="gap-4 px-4">
+            {coverImage ? (
+              <Image
+                source={coverImage}
+                contentFit="cover"
+                transition={200}
+                accessibilityLabel={venue?.name}
+                style={{
+                  width: "100%",
+                  aspectRatio: 16 / 7,
+                  borderRadius: 16,
+                  backgroundColor: colors.primaryContainer,
+                }}
+              />
+            ) : null}
+            <View className="gap-1.5">
+              <Text
+                style={{
+                  fontFamily: "FamiljenGrotesk_700Bold",
+                  fontSize: 32,
+                  lineHeight: 36,
+                  letterSpacing: -1,
+                  color: colors.onSurface,
+                }}
+              >
+                {venue?.name ?? "Đặt sân"}
+              </Text>
+              {venueAddress ? (
+                <View className="flex-row items-center gap-1">
+                  <SymbolView
+                    name={{ ios: "mappin", android: "location_on", web: "location_on" }}
+                    size={16}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                  <OwnerText tone="muted" className="flex-1 text-body">
+                    {venueAddress}
+                  </OwnerText>
+                </View>
+              ) : null}
+              {hoursText ? (
+                <View className="flex-row items-center gap-1">
+                  <SymbolView
+                    name={{ ios: "clock", android: "schedule", web: "schedule" }}
+                    size={16}
+                    tintColor={colors.onSurfaceVariant}
+                  />
+                  <OwnerText tone="muted" className="flex-1 text-body">
+                    {[hoursText, courtsText].filter(Boolean).join(" · ")}
+                  </OwnerText>
+                </View>
+              ) : null}
+            </View>
           </View>
-        ) : null}
-
         {/* Date */}
-        <View className="gap-3">
-          <OwnerText className="font-familjen-semibold text-label text-guest-on-surface">
+        <View className="gap-2">
+          <OwnerText className="px-4 font-familjen-semibold text-title-sm text-guest-on-surface">
             Chọn ngày
           </OwnerText>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2"
+            contentContainerClassName="gap-2 px-4"
           >
             {days.map((day) => {
               const active = day.key === selectedDate;
@@ -694,10 +762,10 @@ export default function BookingDetailsPage() {
                     setSelectedDate(day.key);
                     void releaseHold();
                   }}
-                  className={`min-w-[72px] items-center rounded-xl border px-3 py-2 ${
+                  className={`min-h-14 min-w-16 items-center justify-center gap-0.5 rounded-2xl border px-2.5 py-1.5 ${
                     active
                       ? "border-primary bg-primary"
-                      : "border-guest-outline bg-guest-surface"
+                      : "border-outline bg-white/60"
                   }`}
                 >
                   <OwnerText
@@ -721,6 +789,22 @@ export default function BookingDetailsPage() {
             })}
           </ScrollView>
         </View>
+
+        </Animated.View>
+
+        <Animated.View entering={enterUp(1)} style={{ gap: 24, paddingHorizontal: 16, paddingTop: 24 }}>
+        {/* Venue info */}
+        {!bankReady && !loadingVenue && venue ? (
+          <View className="rounded-2xl border border-guest-outline bg-guest-surface p-4">
+            <OwnerText className="text-body text-guest-on-surface">
+              Sân chưa cấu hình thông tin nhận thanh toán.
+            </OwnerText>
+            <OwnerText className="mt-1 text-body-sm text-guest-on-surface-variant">
+              Vui lòng liên hệ sân qua số{" "}
+              {venue.phone ?? "đã đăng trên trang sân"} để được hỗ trợ đặt sân.
+            </OwnerText>
+          </View>
+        ) : null}
 
         {/* Court */}
         <View className="gap-3">
@@ -816,21 +900,29 @@ export default function BookingDetailsPage() {
                     ? "bg-slot-booked-background"
                     : (held && !heldByMe) || checkout
                       ? "bg-slot-pending-background"
-                      : "bg-slot-available-background";
+                      : "bg-surface";
                 const borderClass = isSelected
                   ? "border-shuttle"
                   : (held && !heldByMe) || checkout
                     ? "border-slot-pending-background"
                     : selectable
-                      ? "border-slot-available-outline"
+                      ? "border-primary"
                       : "border-guest-outline";
                 const textClass = isSelected
                   ? "text-on-primary"
                   : (held && !heldByMe) || checkout
                     ? "text-slot-pending-foreground"
                     : selectable
-                      ? "text-slot-available-foreground"
+                      ? "text-on-surface"
                       : "text-guest-on-surface-variant";
+                // Inline colour too: on web the class alone kept the old colour after selecting.
+                const textColor = isSelected
+                  ? colors.onPrimary
+                  : (held && !heldByMe) || checkout
+                    ? colors.slotPendingForeground
+                    : selectable
+                      ? colors.onSurface
+                      : colors.guestOnSurfaceVariant;
 
                 return (
                   <Pressable
@@ -842,12 +934,14 @@ export default function BookingDetailsPage() {
                   >
                     <OwnerText
                       numberOfLines={1}
+                      style={{ color: textColor }}
                       className={`font-familjen-semibold text-label ${textClass}`}
                     >
                       {slot.startTime.slice(0, 5)}
                     </OwnerText>
                     <OwnerText
                       numberOfLines={2}
+                      style={{ color: textColor }}
                       className={`h-8 text-center text-caption leading-4 ${textClass}`}
                     >
                       {isSelected
@@ -873,7 +967,9 @@ export default function BookingDetailsPage() {
           <OwnerText className="text-body text-error">{submitError}</OwnerText>
         ) : null}
           <ScheduleLegend />
+        </Animated.View>
       </ScrollView>
+      <ScreenFlight />
 
       <View className="border-t border-guest-outline bg-guest-surface px-5 pb-5 pt-3">
         <View className="mb-3 flex-row items-center justify-between">

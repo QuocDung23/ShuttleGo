@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { OwnerText, ownerColors } from '@/components/ui/owner-ui';
 import type { AdminVenue, AdminVenueStatus } from '@/features/admin/adminVenue';
+import { resolveMediaUrl } from '@/shared/media';
 
 const statusStyle: Record<AdminVenueStatus, { label: string; background: string; foreground: string }> = {
   pending: { label: 'Chờ duyệt', background: 'bg-slot-pending-background', foreground: 'text-slot-pending-foreground' },
@@ -147,10 +148,11 @@ export function AdminKeyValueList({ rows }: { rows: { label: string; value: stri
 }
 
 export function AdminCoverImage({ url, label }: { url: string | null; label: string }) {
+  const uri = resolveMediaUrl(url);
   return (
     <View className="overflow-hidden rounded-3xl bg-primary-container" style={{ aspectRatio: 16 / 7 }}>
-      {url ? (
-        <Image source={{ uri: url }} accessibilityLabel={label} resizeMode="cover" className="h-full w-full" />
+      {uri ? (
+        <Image source={{ uri }} accessibilityLabel={label} resizeMode="cover" className="h-full w-full" />
       ) : (
         <View className="flex-1 items-center justify-center gap-2">
           <SymbolView

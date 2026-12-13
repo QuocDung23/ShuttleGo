@@ -21,15 +21,15 @@ export function BookingDetailSheet({
     >
       <View className="flex-1 justify-end bg-scrim">
         <Pressable className="absolute inset-0" onPress={onClose} />
-        <View className="gap-4 rounded-t-3xl bg-surface-container-low px-4 pb-6 pt-[18px]">
+        <View className="gap-4 rounded-t-[28px] bg-surface px-4 pb-6 pt-[22px]">
           <View className="mb-1 h-1 w-8 self-center rounded bg-on-surface-variant opacity-40" />
           <OwnerText className="font-familjen-semibold text-title">
             {detail.title}
           </OwnerText>
           {detail.rows.map(([label, value]) => (
-            <View key={label} className="flex-row justify-between">
-              <OwnerText tone="muted">{label}</OwnerText>
-              <OwnerText className="font-familjen-semibold">{value}</OwnerText>
+            <View key={label} className="flex-row justify-between gap-4">
+              <OwnerText tone="muted" className="text-body-lg">{label}</OwnerText>
+              <OwnerText className="flex-1 text-right font-familjen-semibold text-body-lg">{value}</OwnerText>
             </View>
           ))}
           <View className="mt-0.5 flex-row gap-2">

@@ -12,7 +12,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { Keyframe, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { EMPHASIZED, layoutAnimationsEnabled } from '@/components/ui/brand';
 
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { OwnerText } from '@/components/ui/owner-ui';
@@ -78,6 +81,10 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
   }, [openThreadId, loaded, lastMessageId, unreadCount]);
 
   const rows = useMemo(() => (role ? buildRows(messages, role) : []), [messages, role]);
+  // Messages present when the thread first loads appear instantly; anything
+  // that arrives afterwards pops in like in the design.
+  const [seen, setSeen] = useState<Set<string> | null>(null);
+  if (loaded && seen === null) setSeen(new Set(rows.map((row) => row.key)));
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -118,7 +125,7 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-transparent">
       <View style={{ paddingTop: insets.top, backgroundColor: colors.headerTint }}>
         <View className="min-h-16 flex-row items-center gap-1 px-1 pb-2">
           <IconButton
@@ -224,6 +231,7 @@ export function ChatThreadScreen({ threadId }: { threadId: string }) {
                   </OwnerText>
                 ) : (
                   <MessageBubble
+                    animate={seen !== null && !seen.has(item.key)}
                     text={item.message.text}
                     meta={item.meta}
                     mine={item.mine}
@@ -320,20 +328,31 @@ function MessageBubble({
   meta,
   mine,
   pending = false,
+  animate = false,
   onPress,
 }: {
   text: string;
   meta: string;
   mine: boolean;
   pending?: boolean;
+  animate?: boolean;
   onPress?: () => void;
 }) {
+  const reduced = useReducedMotion();
   return (
+    <Animated.View
+      entering={animate && !reduced && layoutAnimationsEnabled ? (mine ? bubbleInMine : bubbleInTheirs) : undefined}
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '78%',
+        transformOrigin: mine ? 'right bottom' : 'left bottom',
+      }}
+    >
     <Pressable
       disabled={!onPress}
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      className={`max-w-[78%] gap-0.5 ${mine ? 'items-end self-end' : 'items-start self-start'} ${pending ? 'opacity-60' : ''}`}
+      className={`gap-0.5 ${mine ? 'items-end' : 'items-start'} ${pending ? 'opacity-60' : ''}`}
     >
       <View
         className={`rounded-[20px] px-3.5 py-2.5 ${mine ? 'rounded-br bg-primary' : 'rounded-bl border border-divider bg-surface'}`}
@@ -346,8 +365,18 @@ function MessageBubble({
         {meta}
       </OwnerText>
     </Pressable>
+    </Animated.View>
   );
 }
+
+function bubbleKeyframe() {
+  return new Keyframe({
+    0: { opacity: 0, transform: [{ translateY: 16 }, { scale: 0.92 }] },
+    100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: EMPHASIZED },
+  }).duration(420);
+}
+const bubbleInMine = bubbleKeyframe();
+const bubbleInTheirs = bubbleKeyframe();
 
 const STATUS_CHIP: Record<ChatBookingRef['status'], { label: string; className: string; text: string }> = {
   pending: { label: 'Chờ duyệt', className: 'bg-slot-pending-background', text: 'text-slot-pending-foreground' },

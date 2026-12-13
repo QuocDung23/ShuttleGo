@@ -1,53 +1,31 @@
 import { View } from "react-native";
 
-import { OwnerCard, OwnerText } from "@/components/ui/owner-ui";
+import { OwnerCard, OwnerText, StatusChip, type OwnerStatus } from "@/components/ui/owner-ui";
 import type { BookingHistoryItem } from "@/models/booking";
+
+const STATUS: Record<BookingHistoryItem["status"], OwnerStatus> = {
+  "Chờ duyệt": "pending",
+  "Đã xác nhận": "confirmed",
+  "Hoàn tất": "done",
+  "Đã hủy": "cancelled",
+  "Hết hạn giữ chỗ": "expired",
+};
 
 export function BookingHistoryCard({
   booking,
 }: {
   booking: BookingHistoryItem;
 }) {
-  const confirmed = booking.status === "Đã xác nhận";
-  const cancelled = booking.status === "Đã hủy";
-  const cardClass = confirmed
-    ? "border-slot-available-outline bg-slot-available-background"
-    : cancelled
-      ? "border-error/30 bg-error-container"
-      : "";
-  const badgeBackground = confirmed
-    ? "bg-slot-available-background"
-    : cancelled || booking.status === "Hết hạn giữ chỗ"
-      ? "bg-error-container"
-      : booking.status === "Chờ duyệt"
-        ? "bg-slot-pending-background"
-        : "bg-slot-booked-background";
-  const badgeForeground = confirmed
-    ? "text-slot-available-foreground"
-    : cancelled || booking.status === "Hết hạn giữ chỗ"
-      ? "text-error"
-      : booking.status === "Chờ duyệt"
-        ? "text-slot-pending-foreground"
-        : "text-on-surface-variant";
-  const statusMark = confirmed ? "✓ " : cancelled ? "× " : "";
-
   return (
-    <OwnerCard className={cardClass}>
-      <View className="flex-row items-center justify-between">
-        <OwnerText className="font-familjen-semibold">
+    <OwnerCard className="gap-1.5">
+      <View className="flex-row items-center justify-between gap-2">
+        <OwnerText numberOfLines={1} className="flex-1 font-familjen-semibold text-title-sm">
           {booking.customerName}
         </OwnerText>
-        <View className={`rounded-[20px] px-3 py-1 ${badgeBackground}`}>
-          <OwnerText
-            className={`font-familjen-semibold text-caption ${badgeForeground}`}
-          >
-            {statusMark}
-            {booking.status}
-          </OwnerText>
-        </View>
+        <StatusChip status={STATUS[booking.status]} label={booking.status} />
       </View>
-      <OwnerText tone="muted">{booking.time}</OwnerText>
-      <OwnerText tone="muted">{booking.details}</OwnerText>
+      <OwnerText tone="muted" className="text-body">{booking.time}</OwnerText>
+      <OwnerText tone="muted" className="text-body">{booking.details}</OwnerText>
     </OwnerCard>
   );
 }

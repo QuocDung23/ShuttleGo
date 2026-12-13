@@ -115,7 +115,7 @@ export default function OwnerSetupPendingPage() {
   }, [displayVenue?.status, error, loading, router, state, user, venues.length]);
 
   return (
-    <SafeAreaView className="flex-1 bg-background">
+    <SafeAreaView className="flex-1 bg-transparent">
       <OwnerHeader title="Hồ sơ sân" back onBack={backToLogin} />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -178,7 +178,7 @@ export default function OwnerSetupPendingPage() {
               desc={meta.label}
             />
             {displayVenue?.reviewNote ? (
-              <View className="gap-1 rounded-xl bg-surfaceContainerLow p-3">
+              <View className="gap-1 rounded-xl bg-surface-container-low p-3">
                 <OwnerText className="font-familjen-semibold text-caption">Ghi chú xét duyệt</OwnerText>
                 <OwnerText tone="muted" className="text-body">
                   {displayVenue.reviewNote}

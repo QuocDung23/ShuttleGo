@@ -1,9 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  ShuttleFlight,
+  SuccessBadge,
+  displayText,
+  enterUp,
+  useCelebrationDelay,
+} from '@/components/ui/brand';
 import { OwnerButton, OwnerCard, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
 import { bookingRepository } from '@/data/repositories/bookingRepository';
@@ -60,7 +68,11 @@ function StatusStep({
 export default function BookingSuccessPage() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ bookingId?: string }>();
+  const params = useLocalSearchParams<{ bookingId?: string; celebrate?: string }>();
+  const celebrate = params.celebrate === '1';
+  const afterLand = useCelebrationDelay();
+  const [badgeCenter, setBadgeCenter] = useState<{ x: number; y: number } | null>(null);
+  const [flightDone, setFlightDone] = useState(false);
   const bookingId = Number(params.bookingId);
   const [booking, setBooking] = useState<ApiBooking | null>(null);
   const { user } = useAuth();
@@ -141,7 +153,7 @@ export default function BookingSuccessPage() {
   const venueAddress = venue?.address ?? [venue?.district, venue?.city].filter(Boolean).join(', ');
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-guest-background">
+    <SafeAreaView edges={['top']} className="flex-1 bg-transparent">
       <View className="h-16 flex-row items-center px-3">
         <Pressable
           accessibilityRole="button"
@@ -166,6 +178,37 @@ export default function BookingSuccessPage() {
           contentContainerClassName="gap-3 px-4 pb-6 pt-2"
           showsVerticalScrollIndicator={false}
         >
+          {celebrate ? (
+            <View className="items-center gap-4 px-2 pb-4 pt-6">
+              <View
+                className="mb-2"
+                onLayout={(event) => {
+                  const { x, y, width, height } = event.nativeEvent.layout;
+                  // Badge sits under the 64px top bar; convert to screen coordinates.
+                  setBadgeCenter({ x: x + 16 + width / 2, y: y + 8 + height / 2 + insets.top + 64 });
+                }}
+              >
+                <SuccessBadge
+                  icon={
+                    <SymbolView
+                      name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                      size={48}
+                      tintColor="#FFFFFF"
+                    />
+                  }
+                />
+              </View>
+              <Animated.View entering={enterUp(0, afterLand)}>
+                <Text style={[displayText, { textAlign: 'center' }]}>Đã gửi yêu cầu đặt sân</Text>
+              </Animated.View>
+              <Animated.View entering={enterUp(1, afterLand)}>
+                <OwnerText tone="muted" className="text-center text-body-lg">
+                  Đơn đang chờ chủ sân duyệt. Bạn sẽ nhận thông báo khi chủ sân xác nhận.
+                </OwnerText>
+              </Animated.View>
+            </View>
+          ) : null}
+          <Animated.View entering={enterUp(2, celebrate ? afterLand : 0)} style={{ gap: 12 }}>
           <OwnerCard className="gap-3">
             <View className="flex-row items-center justify-between gap-2">
               <OwnerText className="flex-1 font-familjen-semibold text-title text-guest-on-surface">
@@ -264,6 +307,7 @@ export default function BookingSuccessPage() {
               </OwnerText>
             </View>
           </OwnerCard>
+          </Animated.View>
         </ScrollView>
       ) : (
         <View className="flex-1 items-center justify-center px-6">
@@ -288,6 +332,20 @@ export default function BookingSuccessPage() {
             outline
             className="flex-1"
             onPress={() => router.replace('/(guest)/explore')}
+          />
+        </View>
+      ) : null}
+      {celebrate && badgeCenter && !flightDone && afterLand > 0 ? (
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}>
+          <ShuttleFlight
+            from={{ x: -60, y: badgeCenter.y + 420 }}
+            control={{ x: badgeCenter.x - 140, y: badgeCenter.y - 380 }}
+            to={badgeCenter}
+            size={64}
+            duration={900}
+            hideAtEnd
+            unscaled
+            onDone={() => setTimeout(() => setFlightDone(true), 400)}
           />
         </View>
       ) : null}

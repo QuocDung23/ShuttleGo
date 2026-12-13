@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenFlight } from '@/components/ui/brand';
+
 import { GuestTabBar } from '@/components/guest/GuestTabBar';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
@@ -81,7 +83,7 @@ export function GuestBookingsScreen() {
   const isSignedOut = status === 'signedOut';
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-guest-background">
+    <SafeAreaView edges={['top']} className="flex-1 bg-transparent">
       <ScrollView
         contentContainerClassName="w-full max-w-[560px] self-center grow px-4 pb-6 pt-3"
         showsVerticalScrollIndicator={false}
@@ -216,6 +218,7 @@ export function GuestBookingsScreen() {
       </ScrollView>
 
       <GuestTabBar active="bookings" />
+      <ScreenFlight />
     </SafeAreaView>
   );
 }

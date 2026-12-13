@@ -1,33 +1,89 @@
+import { Image, type ImageContentPosition } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { OnboardingVisual } from '@/components/auth/OnboardingVisual';
-import { colors, fontFamilies } from '@/shared/theme';
+import {
+  BrandWordmark,
+  SplashOverlay,
+  brand,
+  brandImages,
+  enterFromRight,
+  enterUp,
+} from '@/components/ui/brand';
+import { fontFamilies } from '@/shared/theme';
 
-const BRAND_ORANGE = '#FF6400';
-
-const PAGES = [
+const PAGES: { title: string; body: string; position: ImageContentPosition }[] = [
   {
     title: 'Tìm sân gần bạn',
     body: 'Xem sân quanh khu vực của bạn, giá theo giờ và số sân còn trống tối nay.',
+    position: { top: '45%', left: '50%' },
   },
   {
     title: 'Xem lịch trống theo giờ',
     body: 'Lịch từng sân luôn được cập nhật. Bạn không cần gọi điện hay nhắn tin để hỏi giờ trống.',
+    position: 'center',
   },
   {
     title: 'Đặt sân trong vài chạm',
     body: 'Chọn giờ, xác nhận và chờ chủ sân duyệt. Bạn sẽ nhận thông báo ngay khi đơn được xác nhận.',
+    position: { top: '40%', left: '50%' },
   },
 ];
+
+// NativeWind v4 wraps Pressable and drops function-style `style` on native, so track
+// the pressed state ourselves and always pass a plain style object.
+function PrimaryButton({ title, onPress }: { title: string; onPress: () => void }) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={{
+        minHeight: 48,
+        borderRadius: 999,
+        backgroundColor: brand.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 24,
+        opacity: pressed ? 0.88 : 1,
+      }}
+    >
+      <Text style={{ fontFamily: fontFamilies.semibold, fontSize: 16, lineHeight: 22, color: brand.ink }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={{
+        minHeight: 48,
+        paddingHorizontal: 16,
+        borderRadius: 999,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? 'rgba(255,138,31,0.12)' : 'transparent',
+      }}
+    >
+      <Text style={{ fontFamily: fontFamilies.semibold, fontSize: 14, lineHeight: 20, color: brand.accent }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
 
 export function OnboardingScreen({
   final = false,
@@ -39,264 +95,127 @@ export function OnboardingScreen({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [idx, setIdx] = useState(final ? 2 : (initialStep ?? 0));
+  const [ready, setReady] = useState(final || initialStep !== undefined);
   const last = idx === 2;
-
-  const go = (href: '/login' | '/register') => {
-    if (href === '/register') {
-      router.push('/register');
-    } else {
-      router.replace('/login');
-    }
-  };
+  const page = PAGES[idx];
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{
-        flex: 1,
-        backgroundColor: colors.background,
-        paddingTop: insets.top,
-      }}
-    >
-      <View
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: 480,
-          alignSelf: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        {/* Top App Bar */}
-        <View
-          style={{
-            height: 56,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingLeft: 20,
-            paddingRight: 12,
-          }}
-        >
-          <Text
+    <View style={{ flex: 1, backgroundColor: brand.ink, paddingTop: insets.top }}>
+      <StatusBar style="light" />
+      {ready ? (
+        <View style={{ flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center' }}>
+          {/* Top bar */}
+          <Animated.View
+            entering={enterUp(0)}
             style={{
-              fontFamily: fontFamilies.bold,
-              fontSize: 22,
-              lineHeight: 28,
-              color: colors.onSurface,
-            }}
-          >
-            ShuttleGo
-          </Text>
-          {!last ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => go('/login')}
-              style={{
-                minHeight: 44,
-                paddingHorizontal: 14,
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: fontFamilies.semibold,
-                  fontSize: 15,
-                  lineHeight: 20,
-                  color: BRAND_ORANGE,
-                }}
-              >
-                Bỏ qua
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        {/* Central Illustration Container */}
-        <View
-          style={{
-            flex: 1,
-            marginHorizontal: 16,
-            borderRadius: 24,
-            backgroundColor: colors.primaryContainer,
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            overflow: 'hidden',
-            minHeight: 0,
-          }}
-        >
-          <OnboardingVisual idx={idx} />
-        </View>
-
-        {/* Text Details */}
-        <View
-          style={{
-            paddingTop: 20,
-            paddingHorizontal: 20,
-            gap: 8,
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: fontFamilies.bold,
-              fontSize: 24,
-              lineHeight: 30,
-              letterSpacing: -0.3,
-              color: colors.onSurface,
-            }}
-          >
-            {PAGES[idx].title}
-          </Text>
-          <Text
-            style={{
-              fontFamily: fontFamilies.regular,
-              fontSize: 15,
-              lineHeight: 22,
-              color: colors.onSurfaceVariant,
-            }}
-          >
-            {PAGES[idx].body}
-          </Text>
-        </View>
-
-        {/* Bottom Pagination & Actions */}
-        <View
-          style={{
-            marginTop: 'auto',
-            paddingTop: 16,
-            paddingBottom: Math.max(24, insets.bottom + 12),
-            gap: 16,
-            width: '100%',
-            alignItems: 'center',
-          }}
-        >
-          {/* Indicator Dots */}
-          <View
-            style={{
+              height: 56,
               flexDirection: 'row',
-              gap: 8,
-              justifyContent: 'center',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingLeft: 20,
+              paddingRight: 8,
             }}
           >
-            {[0, 1, 2].map((i) => (
-              <Pressable
+            <BrandWordmark size={22} color={brand.text} accent={brand.accent} />
+            {!last ? <TextButton title="Bỏ qua" onPress={() => router.replace('/login')} /> : null}
+          </Animated.View>
+
+          {/* Photo card */}
+          <Animated.View
+            entering={enterUp(1)}
+            style={{
+              flex: 1,
+              minHeight: 0,
+              marginTop: 8,
+              marginHorizontal: 16,
+              borderRadius: 28,
+              backgroundColor: brand.inkCard,
+              borderWidth: 1,
+              borderColor: brand.inkBorder,
+              overflow: 'hidden',
+            }}
+          >
+            {PAGES.map((p, i) => (
+              <Image
                 key={i}
-                onPress={() => setIdx(i)}
-                style={{
-                  width: i === idx ? 24 : 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: i === idx ? BRAND_ORANGE : colors.divider,
-                }}
+                source={brandImages.onboarding[i]}
+                contentFit="cover"
+                contentPosition={p.position}
+                transition={300}
+                accessibilityIgnoresInvertColors
+                style={{ position: 'absolute', inset: 0, opacity: i === idx ? 1 : 0 }}
               />
             ))}
+          </Animated.View>
+
+          {/* Copy: re-mounted per page so it slides in from the right */}
+          <View
+            key={idx}
+            style={{ paddingTop: 28, paddingHorizontal: 20, gap: 10, minHeight: 150 }}
+          >
+            <Animated.Text
+              entering={enterFromRight(0)}
+              style={{
+                fontFamily: fontFamilies.bold,
+                fontSize: 36,
+                lineHeight: 40,
+                letterSpacing: -1.2,
+                color: brand.text,
+              }}
+            >
+              {page.title}
+            </Animated.Text>
+            <Animated.Text
+              entering={enterFromRight(1)}
+              style={{ fontFamily: fontFamilies.regular, fontSize: 16, lineHeight: 24, color: brand.muted }}
+            >
+              {page.body}
+            </Animated.Text>
           </View>
 
-          {/* Action Buttons */}
-          {!last ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setIdx(Math.min(2, idx + 1))}
-              style={({ pressed }) => [
-                {
-                  width: '85%',
-                  maxWidth: 380,
-                  minHeight: 52,
-                  borderRadius: 9999,
-                  backgroundColor: BRAND_ORANGE,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 24,
-                  opacity: pressed ? 0.9 : 1,
-                  shadowColor: BRAND_ORANGE,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 8,
-                  elevation: 4,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  fontFamily: fontFamilies.bold,
-                  fontSize: 16,
-                  lineHeight: 22,
-                  color: '#FFFFFF',
-                  letterSpacing: 0.2,
-                }}
-              >
-                Tiếp tục
-              </Text>
-            </Pressable>
-          ) : (
-            <View style={{ width: '100%', alignItems: 'center', gap: 10 }}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => go('/register')}
-                style={({ pressed }) => [
-                  {
-                    width: '85%',
-                    maxWidth: 380,
-                    minHeight: 52,
-                    borderRadius: 9999,
-                    backgroundColor: BRAND_ORANGE,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: 24,
-                    opacity: pressed ? 0.9 : 1,
-                    shadowColor: BRAND_ORANGE,
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.3,
-                    shadowRadius: 8,
-                    elevation: 4,
-                  },
-                ]}
-              >
-                <Text
+          {/* Dots + actions */}
+          <Animated.View
+            entering={enterUp(3)}
+            style={{
+              paddingTop: 16,
+              paddingHorizontal: 16,
+              paddingBottom: Math.max(28, insets.bottom + 12),
+              gap: 16,
+            }}
+          >
+            <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 4 }}>
+              {[0, 1, 2].map((i) => (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Trang ${i + 1}`}
+                  accessibilityState={{ selected: i === idx }}
+                  hitSlop={10}
+                  onPress={() => setIdx(i)}
                   style={{
-                    fontFamily: fontFamilies.bold,
-                    fontSize: 16,
-                    lineHeight: 22,
-                    color: '#FFFFFF',
-                    letterSpacing: 0.2,
+                    width: i === idx ? 24 : 8,
+                    height: 8,
+                    borderRadius: 999,
+                    backgroundColor: i === idx ? brand.accent : brand.inkDot,
                   }}
-                >
-                  Tạo tài khoản
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => go('/login')}
-                style={({ pressed }) => [
-                  {
-                    width: '85%',
-                    maxWidth: 380,
-                    minHeight: 46,
-                    borderRadius: 9999,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: 16,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontFamily: fontFamilies.semibold,
-                    fontSize: 15,
-                    lineHeight: 22,
-                    color: BRAND_ORANGE,
-                  }}
-                >
-                  Tôi đã có tài khoản
-                </Text>
-              </Pressable>
+                />
+              ))}
             </View>
-          )}
+            {!last ? (
+              <>
+                <PrimaryButton title="Tiếp tục" onPress={() => setIdx(Math.min(2, idx + 1))} />
+                <View style={{ height: 48 }} />
+              </>
+            ) : (
+              <>
+                <PrimaryButton title="Tạo tài khoản" onPress={() => router.push('/register')} />
+                <TextButton title="Tôi đã có tài khoản" onPress={() => router.replace('/login')} />
+              </>
+            )}
+          </Animated.View>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+      ) : null}
+      <SplashOverlay onDone={() => setReady(true)} />
+    </View>
   );
 }

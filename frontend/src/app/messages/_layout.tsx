@@ -18,5 +18,5 @@ export default function MessagesLayout() {
   // Chat is between players and venue owners only.
   if (user?.role === 'admin') return <Redirect href="/" />;
 
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }} />;
 }

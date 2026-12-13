@@ -1,6 +1,6 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { OwnerCard, OwnerChip, OwnerInput, OwnerText } from "@/components/ui/owner-ui";
+import { FilterChip, OwnerCard, OwnerInput, OwnerText } from "@/components/ui/owner-ui";
 import type { OpeningHoursDay } from "@/models/venue";
 
 export function OpeningHoursForm({
@@ -12,14 +12,18 @@ export function OpeningHoursForm({
 }) {
   return (
     <>
-      <OwnerText tone="muted">Thiết lập giờ hoạt động của sân</OwnerText>
+      <OwnerText tone="muted" className="text-body-lg">
+        Ngày nghỉ sẽ không nhận đơn mới. Đơn đã xác nhận vẫn được giữ.
+      </OwnerText>
       {days.map((day) => (
-        <OwnerCard key={day.dayOfWeek} className="gap-3">
+        <OwnerCard key={day.dayOfWeek} className="gap-2">
           <View className="flex-row items-center justify-between">
-            <OwnerText className="font-familjen-semibold">{day.label}</OwnerText>
-            <Pressable accessibilityRole="button" onPress={() => onChange(day.dayOfWeek, { isOpen: !day.isOpen })}>
-              <OwnerChip title={day.isOpen ? "Mở cửa" : "Đóng cửa"} selected={day.isOpen} />
-            </Pressable>
+            <OwnerText className="font-familjen-semibold text-title-sm">{day.label}</OwnerText>
+            <FilterChip
+              label={day.isOpen ? "Mở cửa" : "Nghỉ"}
+              selected={day.isOpen}
+              onPress={() => onChange(day.dayOfWeek, { isOpen: !day.isOpen })}
+            />
           </View>
           {day.isOpen ? (
             <View className="flex-row gap-3">

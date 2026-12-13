@@ -55,7 +55,7 @@ export function useAdminVenueDetailViewModel(id: number) {
       setIsSubmitting(true);
       setError(null);
       try {
-        const next = await adminVenueRepository.review(id, { status, reviewedBy: user.id, reviewNote });
+        const next = await adminVenueRepository.review(id, { status, reviewNote });
         adminVenueCache.set(next);
         setVenue(next);
         return true;

@@ -1,7 +1,11 @@
 import type { PropsWithChildren } from 'react';
 import { ScrollView, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { enterUp } from '@/components/ui/brand';
 import { OwnerButton, OwnerHeader, OwnerPage } from '@/components/ui/owner-ui';
+import { colors } from '@/shared/theme';
 
 export function SettingsPage({
   title,
@@ -19,21 +23,35 @@ export function SettingsPage({
   disabled?: boolean;
   showSave?: boolean;
 }>) {
+  const insets = useSafeAreaInsets();
   return (
     <OwnerPage scroll={false}>
       <OwnerHeader title={title} back onBack={onBack} />
-      <ScrollView contentContainerClassName="w-full max-w-screen-sm self-center gap-3.5 px-4 pb-[18px] pt-2">
-        {children}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="w-full max-w-screen-sm self-center px-4 pb-6 pt-2"
+      >
+        <Animated.View entering={enterUp(0)} style={{ gap: 24 }}>
+          {children}
+        </Animated.View>
       </ScrollView>
       {showSave ? (
-        <View className="items-center border-t border-divider bg-background px-4 pb-3.5 pt-3">
-          <OwnerButton
-            title={saveTitle}
-            onPress={onSave}
-            disabled={disabled}
-            className="w-[95%]"
-          />
-        </View>
+        <Animated.View
+          entering={enterUp(1)}
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.divider,
+            backgroundColor: colors.surface,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: Math.max(16, insets.bottom + 8),
+          }}
+        >
+          <View className="w-full max-w-screen-sm self-center">
+            <OwnerButton title={saveTitle} onPress={onSave} disabled={disabled} />
+          </View>
+        </Animated.View>
       ) : null}
     </OwnerPage>
   );

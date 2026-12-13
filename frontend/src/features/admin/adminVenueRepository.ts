@@ -8,7 +8,6 @@ type PaginatedVenues = {
 
 type ReviewVenueInput = {
   status: AdminVenueStatus;
-  reviewedBy: number;
   reviewNote: string | null;
 };
 

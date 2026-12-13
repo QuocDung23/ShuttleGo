@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { AuthField, InlineLink, RoleToggle } from '@/components/auth/AuthControls';
-import { AuthScaffold } from '@/components/auth/AuthScaffold';
+import { AuthBackHero, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -90,6 +90,7 @@ export default function RegisterPage() {
 
   return (
     <AuthScaffold
+      hero={<AuthBackHero title="Tạo tài khoản" onBack={() => (router.canGoBack() ? router.back() : router.replace('/login'))} />}
       footer={
         <OwnerButton
           testID="register-submit"
@@ -99,9 +100,6 @@ export default function RegisterPage() {
         />
       }
     >
-      <View className="mb-9 mt-1 items-center">
-        <OwnerText className="font-familjen-semibold text-title">Tạo tài khoản</OwnerText>
-      </View>
       <OwnerText className="font-familjen-semibold text-title-sm">Bạn dùng ShuttleGo để</OwnerText>
       <View className="mt-5 gap-4">
         <RoleToggle selected={role} onSelect={(next) => { setRole(next); setErrors({}); }} />

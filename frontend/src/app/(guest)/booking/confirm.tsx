@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
+import { resolveMediaUrl } from '@/shared/media';
 import { bookingRepository } from '@/data/repositories/bookingRepository';
 import { formatCountdown } from '@/features/booking/pricing';
 import type { ApiBooking } from '@/models/booking';
@@ -136,7 +137,7 @@ export default function BookingConfirmPage() {
       skipAutoCancelRef.current = true;
       router.replace({
         pathname: '/(guest)/booking/success',
-        params: { bookingId: String(bookingId) },
+        params: { bookingId: String(bookingId), celebrate: '1' },
       });
     } catch (submitErr) {
       if (submitErr instanceof ApiError && submitErr.status === 401) {
@@ -191,7 +192,7 @@ export default function BookingConfirmPage() {
 
   if (!validBookingId) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} className="flex-1 items-center justify-center bg-guest-background px-6">
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1 items-center justify-center bg-transparent px-6">
         <OwnerText className="text-center text-body text-guest-on-surface-variant">
           {error || 'Không tìm thấy đặt sân.'}
         </OwnerText>
@@ -200,7 +201,7 @@ export default function BookingConfirmPage() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-guest-background">
+    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-transparent">
       <ScrollView
         contentContainerClassName="gap-5 px-5 pb-8 pt-5"
         showsVerticalScrollIndicator={false}
@@ -245,7 +246,7 @@ export default function BookingConfirmPage() {
               {venue?.bankQrImageUrl ? (
                 <View className="h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border border-divider bg-white p-2">
                   <Image
-                    source={{ uri: venue.bankQrImageUrl }}
+                    source={{ uri: resolveMediaUrl(venue.bankQrImageUrl) ?? undefined }}
                     contentFit="contain"
                     style={{ width: '100%', height: '100%' }}
                   />

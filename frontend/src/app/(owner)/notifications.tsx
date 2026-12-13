@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { ActivityIndicator, View } from 'react-native';
 
 import { NotificationList } from '@/components/notifications/NotificationList';
-import { OwnerHeader, OwnerPage, OwnerText } from '@/components/ui/owner-ui';
+import { OwnerHeader, OwnerIconButton, OwnerPage, OwnerText } from '@/components/ui/owner-ui';
+import { colors } from '@/shared/theme';
 import { useNotificationsViewModel } from '@/features/notifications/hooks/useNotificationsViewModel';
 
 export default function NotificationsPage() {
@@ -16,12 +18,11 @@ export default function NotificationsPage() {
         back
         onBack={() => router.back()}
         right={
-          <Pressable
-            accessibilityLabel="Đánh dấu tất cả đã đọc"
+          <OwnerIconButton
+            label="Đánh dấu tất cả đã đọc"
+            icon={{ ios: 'checkmark.circle', android: 'done_all', web: 'done_all' }}
             onPress={viewModel.markAllRead}
-          >
-            <OwnerText tone="muted" className="text-title">✓</OwnerText>
-          </Pressable>
+          />
         }
       />
       {viewModel.loading ? (
@@ -29,7 +30,17 @@ export default function NotificationsPage() {
       ) : viewModel.error ? (
         <OwnerText tone="muted" className="px-4 text-caption">{viewModel.error}</OwnerText>
       ) : viewModel.notifications.length === 0 ? (
-        <OwnerText tone="muted" className="px-4 text-caption">Chưa có thông báo nào.</OwnerText>
+        <View className="items-center gap-2 px-4 py-10">
+          <SymbolView
+            name={{ ios: 'bell', android: 'notifications', web: 'notifications' }}
+            size={24}
+            tintColor={colors.onSurfaceVariant}
+          />
+          <OwnerText className="font-familjen-semibold text-title-sm">Chưa có thông báo</OwnerText>
+          <OwnerText tone="muted" className="text-center text-body">
+            Thông báo về đơn đặt sân sẽ hiện ở đây.
+          </OwnerText>
+        </View>
       ) : (
         <NotificationList
           notifications={viewModel.notifications}

@@ -1,9 +1,12 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
+import { SymbolView } from 'expo-symbols';
 import { View } from 'react-native';
 
 import { OwnerButton, OwnerInput, OwnerText } from '@/components/ui/owner-ui';
 import { pickVenueImage } from '@/components/venue/pickVenueImage';
+import { resolveMediaUrl } from '@/shared/media';
+import { colors } from '@/shared/theme';
 import type { OwnerSetupVenueInfo } from '@/features/venue/ownerSetupContext';
 
 export function VenueInfoForm({
@@ -24,25 +27,39 @@ export function VenueInfoForm({
 
   return (
     <>
-      <View className="h-[156px] items-center justify-center rounded-2xl bg-primary-container">
+      <View className="gap-2">
+      <View
+        className="items-center justify-center gap-1 overflow-hidden rounded-2xl bg-primary-container"
+        style={{ aspectRatio: 16 / 7 }}
+      >
         {value.coverImageUrl.trim() ? (
           <Image
-            source={{ uri: value.coverImageUrl.trim() }}
+            source={{ uri: resolveMediaUrl(value.coverImageUrl) ?? undefined }}
             contentFit="cover"
             style={{ width: '100%', height: '100%', borderRadius: 16 }}
           />
         ) : (
-          <OwnerText tone="onPrimaryContainer" className="font-familjen-semibold text-caption">
-            Ảnh bìa sân · tỉ lệ 16:7
-          </OwnerText>
+          <>
+            <SymbolView
+              name={{ ios: 'photo', android: 'image', web: 'image' }}
+              size={24}
+              tintColor={colors.onPrimaryContainer}
+            />
+            <OwnerText tone="onPrimaryContainer" className="text-caption">
+              Ảnh bìa sân · tỉ lệ 16:7
+            </OwnerText>
+          </>
         )}
       </View>
       <OwnerButton
-        title={pickingCover ? 'Đang mở thư viện...' : value.coverImageUrl ? 'Đổi ảnh bìa' : 'Chọn ảnh bìa'}
+        title={pickingCover ? 'Đang mở thư viện...' : value.coverImageUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh'}
         outline
+        icon={{ ios: 'photo.badge.plus', android: 'add_photo_alternate', web: 'add_photo_alternate' }}
         disabled={pickingCover}
         onPress={() => void selectCoverImage()}
       />
+      </View>
+      <View className="gap-4">
       <OwnerInput label="Tên sân" value={value.name} onChangeText={(name) => onChange({ name })} />
       <OwnerInput
         label="Địa chỉ"
@@ -70,6 +87,7 @@ export function VenueInfoForm({
         value={value.description}
         onChangeText={(description) => onChange({ description })}
       />
+      </View>
     </>
   );
 }

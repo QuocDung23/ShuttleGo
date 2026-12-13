@@ -1,9 +1,10 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { OwnerButton, OwnerInput, OwnerText } from "@/components/ui/owner-ui";
+import { OwnerButton, OwnerIconButton, OwnerInput, OwnerText, ownerColors } from "@/components/ui/owner-ui";
 import { pickVenueImage } from "@/components/venue/pickVenueImage";
+import { resolveMediaUrl } from "@/shared/media";
 import {
   closeMinutes,
   minutesToHHmm,
@@ -79,36 +80,38 @@ export function PricingForm({ value, onChange }: PricingFormProps) {
         {rows.map((row, index) => (
           <View
             key={row.label}
-            className={`min-h-[72px] flex-row items-center gap-2 px-3.5 ${index < rows.length - 1 ? "border-b border-divider" : ""}`}
+            className={`flex-row items-center gap-2 py-3 pl-4 pr-3 ${index < rows.length - 1 ? "border-b border-divider" : ""}`}
           >
-            <View className="flex-1">
-              <OwnerText className="font-familjen-semibold">{row.label}</OwnerText>
-              <OwnerText tone="muted" className="text-caption">
+            <View className="min-w-0 flex-1">
+              <OwnerText className="font-familjen-semibold text-title-sm">{row.label}</OwnerText>
+              <OwnerText tone="muted" className="text-body-sm">
                 {row.description}
               </OwnerText>
             </View>
-            <Pressable
+            <OwnerIconButton
+              outlined
+              label={`Giảm ${row.label}`}
+              icon={{ ios: "minus", android: "remove", web: "remove" }}
+              tint={ownerColors.ink}
               onPress={row.onMinus}
-              className="h-12 w-12 items-center justify-center rounded-full border border-outline"
-            >
-              <OwnerText className="text-[22px]">−</OwnerText>
-            </Pressable>
-            <OwnerText className="w-[82px] text-center font-familjen-semibold">
+            />
+            <OwnerText className="min-w-[84px] text-center font-familjen-semibold text-title-sm">
               {row.display}
             </OwnerText>
-            <Pressable
+            <OwnerIconButton
+              outlined
+              label={`Tăng ${row.label}`}
+              icon={{ ios: "plus", android: "add", web: "add" }}
+              tint={ownerColors.ink}
               onPress={row.onPlus}
-              className="h-12 w-12 items-center justify-center rounded-full border border-outline"
-            >
-              <OwnerText className="text-[22px]">+</OwnerText>
-            </Pressable>
+            />
           </View>
         ))}
       </View>
 
-      <View className="mt-2 gap-3">
+      <View className="gap-3">
         <View className="gap-1">
-          <OwnerText className="font-familjen-bold text-title">
+          <OwnerText className="font-familjen-semibold text-title-sm">
             Mã QR ngân hàng nhận tiền
           </OwnerText>
           <OwnerText tone="muted" className="text-body">
@@ -120,7 +123,7 @@ export function PricingForm({ value, onChange }: PricingFormProps) {
           <View className="relative h-56 w-56 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-outline bg-primary-container/30 p-2">
             {value.bankQrImageUrl.trim() ? (
               <Image
-                source={{ uri: value.bankQrImageUrl.trim() }}
+                source={{ uri: resolveMediaUrl(value.bankQrImageUrl) ?? undefined }}
                 contentFit="contain"
                 style={{ width: "100%", height: "100%" }}
               />
@@ -133,11 +136,12 @@ export function PricingForm({ value, onChange }: PricingFormProps) {
           <OwnerButton
             title={pickingQr ? "Đang mở thư viện..." : value.bankQrImageUrl ? "Đổi ảnh mã QR" : "Chọn ảnh mã QR"}
             outline
+            icon={{ ios: "qrcode", android: "qr_code", web: "qr_code" }}
             disabled={pickingQr}
             onPress={() => void selectQrImage()}
           />
 
-          <View className="w-full gap-1.5 rounded-xl bg-surfaceContainerLow p-3">
+          <View className="w-full gap-1.5 rounded-xl bg-surface-container-low p-3">
             <View className="flex-row justify-between">
               <OwnerText tone="muted" className="text-caption">
                 Ngân hàng:

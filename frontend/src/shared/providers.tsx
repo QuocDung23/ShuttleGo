@@ -16,7 +16,7 @@ const navigationTheme = {
   colors: {
     ...DefaultTheme.colors,
     primary: colors.primary,
-    background: colors.background,
+    background: 'transparent',
     card: colors.surfaceContainer,
     text: colors.onSurface,
     border: colors.divider,

@@ -16,27 +16,35 @@ export function RevenueChart({
   hoursSold?: number;
 }) {
   return (
-    <OwnerCard className="gap-0.5 p-4">
+    <OwnerCard className="gap-3 p-4">
+      <View className="gap-0.5">
       <OwnerText tone="muted" className="text-caption">
         Doanh thu 7 ngày qua
       </OwnerText>
-      <OwnerText className="font-familjen-bold text-[26px]">
+      <OwnerText className="font-familjen-bold text-headline-lg">
         {formatMoney(totalRevenue)}
       </OwnerText>
       <OwnerText tone="muted" className="text-caption">
         {bookingCount} đơn · {hoursSold} giờ đã bán qua ShuttleGo
       </OwnerText>
-      <View className="mt-5 h-[138px] flex-row items-end justify-between gap-1.5">
+      </View>
+      <View className="h-[148px] flex-row items-end justify-between gap-2 pt-2">
         {bars.map(([day, height, amount]) => (
-          <View key={day} className="flex-1 items-center justify-end gap-[5px]">
-            <OwnerText tone="muted" className="text-[11px]">
+          <View key={day} className="min-w-0 flex-1 items-center justify-end gap-1">
+            <OwnerText tone="muted" numberOfLines={1} className="text-caption">
               {amount}
             </OwnerText>
             <View
-              className={`w-full max-w-9 rounded-lg ${day === "H.nay" ? "bg-primary" : "bg-primary-container"}`}
-              style={{ height }}
+              className={`w-full max-w-8 ${day === "H.nay" ? "bg-primary" : "bg-primary-container"}`}
+              style={{
+                height: Math.max(4, height),
+                borderTopLeftRadius: 8,
+                borderTopRightRadius: 8,
+                borderBottomLeftRadius: 4,
+                borderBottomRightRadius: 4,
+              }}
             />
-            <OwnerText className="text-[11px]">{day}</OwnerText>
+            <OwnerText className="text-caption">{day}</OwnerText>
           </View>
         ))}
       </View>

@@ -9,7 +9,7 @@ import { Platform, View } from 'react-native';
 import AppTabs from '@/navigation/AppTabs';
 import AdminTabs from '@/navigation/AdminTabs';
 import { AppProviders } from '@/shared/providers';
-import { colors } from '@/shared/theme';
+import { AppBackdrop } from '@/components/ui/brand';
 
 const mainPaths = ['/dashboard', '/schedule', '/revenue', '/account'];
 
@@ -45,7 +45,8 @@ export default function RootLayout() {
   return (
     <AppProviders>
       <View className="flex-1 bg-background">
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <AppBackdrop />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="onboarding-ready" />

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AuthField, InlineLink } from '@/components/auth/AuthControls';
-import { AuthScaffold, AuthTitle } from '@/components/auth/AuthScaffold';
+import { AuthBrandHero, AuthScaffold } from '@/components/auth/AuthScaffold';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
 import { ApiError } from '@/data/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -70,6 +70,13 @@ export default function LoginPage() {
 
   return (
     <AuthScaffold
+      sheet
+      hero={
+        <AuthBrandHero
+          title="Đăng nhập"
+          description="Chào bạn quay lại. Đăng nhập để đặt sân và xem lịch của bạn."
+        />
+      }
       footer={
         <>
           <OwnerButton
@@ -89,16 +96,7 @@ export default function LoginPage() {
         </>
       }
     >
-      <View className="mb-10 mt-16">
-        <OwnerText tone="primary" className="font-familjen-bold text-title">
-          ShuttleGo
-        </OwnerText>
-      </View>
-      <AuthTitle
-        title="Đăng nhập"
-        description="Chào bạn quay lại. Đăng nhập để đặt sân và xem lịch của bạn."
-      />
-      <View className="mt-8 gap-5">
+      <View className="gap-5">
         <AuthField
           testID="login-phone"
           label="Số điện thoại"

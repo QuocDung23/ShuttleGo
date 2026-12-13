@@ -1,6 +1,17 @@
 import { View } from "react-native";
 
-import { OwnerCard, OwnerText } from "@/components/ui/owner-ui";
+import { OwnerText } from "@/components/ui/owner-ui";
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <View className="flex-1 gap-1 rounded-3xl border border-divider bg-surface p-4">
+      <OwnerText tone="muted" className="text-caption">
+        {label}
+      </OwnerText>
+      <OwnerText className="font-familjen-bold text-headline">{value}</OwnerText>
+    </View>
+  );
+}
 
 export function OverviewStats({
   pendingCount,
@@ -11,22 +22,8 @@ export function OverviewStats({
 }) {
   return (
     <View className="flex-row gap-2">
-      <OwnerCard className="h-[84px] flex-1 justify-center gap-1 p-3.5">
-        <OwnerText tone="muted" className="text-caption">
-          Đơn chờ duyệt
-        </OwnerText>
-        <OwnerText className="font-familjen-bold text-headline">
-          {pendingCount}
-        </OwnerText>
-      </OwnerCard>
-      <OwnerCard className="h-[84px] flex-1 justify-center gap-1 p-3.5">
-        <OwnerText tone="muted" className="text-caption">
-          Hôm nay đã kín
-        </OwnerText>
-        <OwnerText className="font-familjen-bold text-headline">
-          {occupancyLabel}
-        </OwnerText>
-      </OwnerCard>
+      <Stat label="Đơn chờ duyệt" value={pendingCount} />
+      <Stat label="Hôm nay đã kín" value={occupancyLabel} />
     </View>
   );
 }

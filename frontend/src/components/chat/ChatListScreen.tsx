@@ -3,6 +3,8 @@ import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenFlight } from '@/components/ui/brand';
+
 import { ChatAvatar } from '@/components/chat/ChatAvatar';
 import { GuestTabBar } from '@/components/guest/GuestTabBar';
 import { OwnerButton, OwnerText } from '@/components/ui/owner-ui';
@@ -56,7 +58,7 @@ export function ChatListScreen() {
   );
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-background">
+    <SafeAreaView edges={['top']} className="flex-1 bg-transparent">
       <FlatList
         data={threads}
         keyExtractor={(thread) => thread.id}
@@ -84,6 +86,7 @@ export function ChatListScreen() {
         )}
       />
       {isOwner ? <AppTabs /> : <GuestTabBar active="messages" />}
+      <ScreenFlight />
     </SafeAreaView>
   );
 }

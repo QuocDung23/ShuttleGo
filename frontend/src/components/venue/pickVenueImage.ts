@@ -92,10 +92,13 @@ export async function pickVenueImage(options: {
       // expo-image-manipulator native module not linked or not supported, fallback below
     }
 
-    if (asset.base64) {
+    if (asset.base64 && asset.base64.length <= MAX_BASE64_LENGTH) {
       return `data:image/jpeg;base64,${asset.base64}`;
     }
-    return asset.uri;
+    // A local file URI would only work on this device, and an oversized image
+    // would exceed the API's request limit, so neither is sent to the server.
+    Alert.alert('Ảnh quá lớn', 'Vui lòng chọn ảnh khác hoặc cắt nhỏ ảnh rồi thử lại.');
+    return null;
   } catch {
     Alert.alert('Không thể chọn ảnh', 'Vui lòng thử lại sau.');
     return null;

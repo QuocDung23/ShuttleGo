@@ -1,6 +1,6 @@
-import { Pressable, ScrollView } from "react-native";
+import { ScrollView } from "react-native";
 
-import { OwnerText } from "@/components/ui/owner-ui";
+import { FilterChip } from "@/components/ui/owner-ui";
 import type { RevenueFilter } from "@/models/revenue";
 
 export function RevenueFilters({
@@ -16,18 +16,11 @@ export function RevenueFilters({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerClassName="gap-2 pb-1"
+      className="-mx-4"
+      contentContainerClassName="gap-2 px-4"
     >
       {filters.map((item) => (
-        <Pressable
-          key={item}
-          onPress={() => onChange(item)}
-          className={`rounded-[10px] border px-3.5 py-[7px] ${value === item ? "border-primary-container bg-primary-container" : "border-outline"}`}
-        >
-          <OwnerText className="font-familjen-semibold text-caption">
-            {item}
-          </OwnerText>
-        </Pressable>
+        <FilterChip key={item} label={item} selected={value === item} onPress={() => onChange(item)} />
       ))}
     </ScrollView>
   );
